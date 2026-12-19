@@ -9,18 +9,21 @@ CompacTela wraps Tela in a focused creative workspace: a warm sepia-dark palette
 ## What changed in this polish pass
 
 - **Themed dropdowns everywhere.** Every native `<select>` was replaced by a custom accessible listbox with its own trigger, check marks, hover/active state, keyboard navigation and portalled popup. Open menus can no longer be clipped by a scrolling rail.
-- **Balanced Precision & runtime grid.** The four H3 runtime controls (DiT precision, Text precision, VAE decode, QKV chunk) now sit in a roomy **2 × 2 grid** instead of being squeezed into one row/column.
+- **Balanced Precision & runtime grid.** The four H3 runtime controls (DiT precision, Text precision, VAE decode, QKV chunk) sit in a roomy **2 × 2 grid**. Both columns open equally wide 300 px listboxes anchored to their own trigger edges, and every option uses the same two-line label + explanation rhythm.
 - **Honest telemetry graph.** The sidebar sparkline is plotted point-for-point from the last 32 GPU-utilisation samples delivered by `/api/telemetry` and SSE. No decorative curve is drawn. With no NVIDIA telemetry it stays flat and says so; in Preview Fixture mode it plots the labelled simulated feed.
 - **Existing Tela media library.** Reference trays and single-image/video plates now offer **Choose from Tela library**. Browse, filter and select files already in Tela's input or output folders without uploading copies. Folders are configurable in Connect; Colab typically uses `/content/tela/input` and `/content/tela/output`.
 - **Cleaner composer footer.** The tiny `⌘ + ↵` keycap hint was removed. The footer is quiet until a job is actually queued or the engine is offline.
 - **One minimal type family.** Instrument Serif was removed from code, CSS and dependencies. UI labels, display headings, marquee text, recipes and HUD numerals now use Manrope with JetBrains Mono for technical values. The italic tagline at the top of the studio is upright, quieter and more legible.
-- **Shorter header, calmer surfaces.** Top bar reduced to **56 px** on desktop and **52 px** on phones. The empty stage no longer has film-perforation boxes, orbit rings, crosshair lines, grid lines or corner brackets — only a restrained warm field and typography.
+- **Shorter header, calmer surfaces.** Top bar reduced to **56 px** on desktop and **52 px** on phones. The empty stage has no film-perforation boxes, orbit rings, crosshair lines, corner brackets or coral initial tiles — only a restrained warm field, a faint wordmark watermark and typography.
 - **Clearer sessions boundary.** The Sessions panel now ends in a real one-pixel divider before Engine Telemetry.
-- **Mobile / portrait overhaul.** Phone and tablet layouts now have a compact icon-first top bar, horizontally scrollable mode rail, full-width composer action, touch-sized controls, two-column references, reorganized running/output cards, and full-height themed parameter, library, log and navigation drawers. Verified at 390 × 844 without horizontal scrolling.
+- **Mobile / portrait overhaul.** Phone and tablet layouts have a compact icon-first top bar with Connect, Logs and Params flush right, horizontally scrollable mode rail, full-width composer action, touch-sized controls, two-column references, right-anchored Stop control on running cards, and full-height themed parameter, library, log and navigation drawers. The Tela library trigger in the reference tray sits on its own left-aligned row with breathing room below the heading. Verified at 390 × 844 without horizontal scrolling.
+- **Distraction-free chrome and real favicon.** Scrollbars are visually hidden on every scroll container while wheel/trackpad/touch scrolling still works. A custom squared cream-`C` + coral-tile favicon ships as SVG, multi-resolution ICO and Apple touch icon; browser tabs no longer use the default globe.
 
 | Refined mobile studio | Tela media library |
 |---|---|
 | ![Running studio](docs/preview-mobile.png) | ![Tela media library](docs/preview-library-picker.png) |
+
+![Aligned precision and runtime menu](docs/preview-precision-menu.png)
 
 > All UI screenshots in this repository were captured from the running app. The raw Seppia/Tela inspiration captures used during design remain local and are not committed.
 

@@ -15,6 +15,8 @@ interface Props {
   ariaLabel?: string;
   disabled?: boolean;
   className?: string;
+  /** Optional minimum popup width for compact controls in a multi-column grid. */
+  panelWidth?: number;
 }
 
 /**
@@ -22,7 +24,7 @@ interface Props {
  * studio. The popup is portalled and fixed-positioned so scrolling rails and
  * overflow containers never clip it. No native <select> is rendered.
  */
-export function SelectMenu({ value, options, onChange, ariaLabel, disabled, className = "" }: Props) {
+export function SelectMenu({ value, options, onChange, ariaLabel, disabled, className = "", panelWidth }: Props) {
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(0);
   const [position, setPosition] = useState({ top: 0, left: 0, width: 0, maxHeight: 260 });
@@ -35,16 +37,22 @@ export function SelectMenu({ value, options, onChange, ariaLabel, disabled, clas
   function measure() {
     const rect = triggerRef.current?.getBoundingClientRect();
     if (!rect) return;
-    const estimated = Math.min(280, options.length * 38 + 10);
+    const estimated = Math.min(300, options.length * (options.some((option) => option.hint) ? 43 : 32) + 8);
     const below = window.innerHeight - rect.bottom - 12;
     const above = rect.top - 12;
     const placeAbove = below < Math.min(estimated, 150) && above > below;
-    const width = Math.max(rect.width, 220);
+    const desired = panelWidth ?? (options.some((option) => option.hint) ? 284 : 238);
+    const width = Math.min(Math.max(rect.width, desired), window.innerWidth - 16);
+    // Left-side controls open from their left edge; controls near the right
+    // edge anchor the popup to the trigger's right edge. Grid columns therefore
+    // produce equally wide, aligned panels instead of drifting or clamping.
+    let left = rect.left + width > window.innerWidth - 8 ? rect.right - width : rect.left;
+    left = Math.min(Math.max(8, left), Math.max(8, window.innerWidth - width - 8));
     setPosition({
       top: placeAbove ? Math.max(8, rect.top - Math.min(estimated, above) - 5) : rect.bottom + 5,
-      left: Math.min(Math.max(8, rect.left), Math.max(8, window.innerWidth - width - 8)),
+      left,
       width,
-      maxHeight: Math.max(130, Math.min(280, placeAbove ? above - 5 : below - 5))
+      maxHeight: Math.max(130, Math.min(300, placeAbove ? above - 5 : below - 5))
     });
   }
 

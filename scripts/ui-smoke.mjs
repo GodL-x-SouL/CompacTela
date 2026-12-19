@@ -38,7 +38,9 @@ report.layout = await page.evaluate(() => {
     filmPerfsDisplay: getComputedStyle(document.querySelector(".film-perfs") || document.querySelector(".idle-frame") || document.body).display,
     sessionsBorderBottom: getComputedStyle(document.querySelector(".session-section")).borderBottomWidth,
     telemetrySvgLabel: document.querySelector(".hud-spark")?.getAttribute("aria-label"),
-    accent: getComputedStyle(document.documentElement).getPropertyValue("--accent").trim()
+    accent: getComputedStyle(document.documentElement).getPropertyValue("--accent").trim(),
+    favicon: document.querySelector('link[rel="icon"]')?.getAttribute("href"),
+    scrollbarStyles: Object.fromEntries(["html", ".main-content", ".inspector-scroll"].map((sel) => [sel, getComputedStyle(document.querySelector(sel)).scrollbarWidth]))
   };
 });
 await page.screenshot({ path: path.join(out, "studio-desktop.png") });
@@ -57,6 +59,17 @@ report.dropdownClosedWithEscape = (await page.locator(".custom-select-panel").co
 
 // Precision & runtime is a 2 x 2 matrix.
 report.precisionGrid = await page.locator(".precision-grid").evaluate((grid) => ({ columns: getComputedStyle(grid).gridTemplateColumns.split(" ").length, children: Array.from(grid.children).map((child) => { const r = child.getBoundingClientRect(); return { label: child.querySelector(".field-label")?.firstChild?.textContent, x: Math.round(r.x), y: Math.round(r.y), w: Math.round(r.width) }; }) }));
+report.precisionPanels = [];
+const precisionTriggers = page.locator(".precision-grid .custom-select-trigger");
+for (let i = 0; i < await precisionTriggers.count(); i++) {
+  const item = precisionTriggers.nth(i);
+  await item.scrollIntoViewIfNeeded();
+  await item.click();
+  await page.waitForSelector(".custom-select-panel");
+  report.precisionPanels.push({ label: await item.getAttribute("aria-label"), trigger: await item.boundingBox(), panel: await page.locator(".custom-select-panel").boundingBox(), rows: await page.locator(".custom-select-option").evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().height))) });
+  if (i === 1) await page.screenshot({ path: path.join(out, "precision-dropdown-desktop.png") });
+  await page.keyboard.press("Escape");
+}
 
 // Telemetry sparkline must be driven by actual history rather than a fixed decorative path.
 const firstGraph = await page.locator(".hud-spark .spark-line").getAttribute("d");
@@ -118,7 +131,7 @@ report.idleHeadline = await page.locator(".idle-copy h1").textContent();
 await page.screenshot({ path: path.join(out, "studio-idle.png"), fullPage: false });
 report.idleDecor = await page.evaluate(() => {
   const hidden = (selector) => { const el = document.querySelector(selector); return el ? getComputedStyle(el).display === "none" : true; };
-  return { filmPerforationsHidden: hidden(".idle-frame .film-perfs"), orbitRingsHidden: hidden(".idle-frame .idle-orbit"), crosshairsHidden: hidden(".idle-frame .idle-crosshair"), cornerBracketsHidden: hidden(".idle-frame .frame-corners"), background: getComputedStyle(document.querySelector(".idle-frame")).backgroundImage.slice(0, 60) };
+  return { filmPerforationsHidden: hidden(".idle-frame .film-perfs"), orbitRingsHidden: hidden(".idle-frame .idle-orbit"), crosshairsHidden: hidden(".idle-frame .idle-crosshair"), cornerBracketsHidden: hidden(".idle-frame .frame-corners"), initialBoxes: document.querySelectorAll(".idle-frame .idle-sun").length, idleArtChildren: document.querySelector(".idle-frame .idle-art")?.children.length, background: getComputedStyle(document.querySelector(".idle-frame")).backgroundImage.slice(0, 60) };
 });
 await page.getByRole("tab", { name: /Motion/ }).click();
 await page.waitForTimeout(250);
@@ -133,13 +146,20 @@ report.composerHintEmpty = (await page.locator(".composer-hint").textContent()).
 await page.screenshot({ path: path.join(out, "studio-running.png"), fullPage: false });
 
 // Compact viewport: mobile menu and params drawer.
+await fetch("http://127.0.0.1:8787/api/jobs", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ mode: "t2va", prompt: "A slow camera glide above a glassy lake at dawn with soft ambient sound.", settings: { width: 864, height: 480, frames: 124, steps: 6, sampler: "euler", cfg: 1, seed: 42, vramBudget: 14, ramBudget: 8 } }) });
 const mobile = await browser.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1 });
 mobile.on("console", (msg) => { if (msg.type() === "error") errors.push(`mobile: ${msg.text()}`); });
 mobile.on("pageerror", (err) => errors.push(`mobile: ${err.message}`));
 await mobile.goto("http://127.0.0.1:8787", { waitUntil: "domcontentloaded" });
 await mobile.waitForSelector(".brand-word");
+await mobile.waitForSelector(".working-frame");
 await mobile.waitForTimeout(500);
 report.mobile = await mobile.evaluate(() => ({ innerWidth, scrollWidth: document.documentElement.scrollWidth, bodyScrollWidth: document.body.scrollWidth, brand: document.querySelector(".brand-word").textContent, stage: Math.round(document.querySelector(".stage-frame").getBoundingClientRect().width), topbar: Math.round(document.querySelector(".topbar").getBoundingClientRect().height), inspectorTransform: getComputedStyle(document.querySelector(".inspector")).transform }));
+report.mobileRun = await mobile.evaluate(() => {
+  const r = (sel) => { const el = document.querySelector(sel); const b = el?.getBoundingClientRect(); return b ? { x: Math.round(b.x), y: Math.round(b.y), w: Math.round(b.width), h: Math.round(b.height), right: Math.round(b.right), bottom: Math.round(b.bottom) } : null; };
+  const actions = r(".topbar-actions"), buttons = [...document.querySelectorAll(".topbar-actions .top-action")].map((el) => { const b = el.getBoundingClientRect(); return { x: Math.round(b.x), right: Math.round(b.right), w: Math.round(b.width), label: el.getAttribute("aria-label") }; });
+  return { viewportWidth: innerWidth, headerActions: actions, headerButtons: buttons, actionsAtRight: actions.right === innerWidth && buttons.every((b) => b.x >= actions.x), workFoot: r(".work-foot"), stopButton: r(".stop-button"), stopAlignedRight: Math.abs(r(".stop-button").right - r(".work-foot").right) <= 1 };
+});
 await mobile.screenshot({ path: path.join(out, "studio-mobile.png") });
 await mobile.locator(".top-action[aria-label='Open parameters']").click();
 await mobile.waitForTimeout(350);
@@ -160,6 +180,23 @@ await mobile.locator(".sidebar-shell.open button", { hasText: "Recipes" }).click
 await mobile.waitForTimeout(350);
 report.mobileRecipes = { scrollWidth: await mobile.evaluate(() => document.documentElement.scrollWidth), cards: await mobile.locator(".recipe-card").count() };
 await mobile.screenshot({ path: path.join(out, "recipes-mobile.png") });
+await mobile.locator(".mobile-menu").click();
+await mobile.waitForTimeout(250);
+await mobile.locator(".sidebar-shell.open button", { hasText: "Studio" }).click();
+await mobile.waitForTimeout(250);
+await mobile.locator(".mobile-menu").click();
+await mobile.waitForTimeout(300);
+await mobile.locator(".new-run-button").click();
+await mobile.waitForSelector(".idle-frame");
+report.mobileIdle = await mobile.evaluate(() => {
+  const r = (sel) => { const el = document.querySelector(sel); const b = el?.getBoundingClientRect(); return b ? { x: Math.round(b.x), y: Math.round(b.y), w: Math.round(b.width), h: Math.round(b.height), right: Math.round(b.right), bottom: Math.round(b.bottom) } : null; };
+  const title = r(".composer-panel .field-heading > span"), hint = r(".composer-panel .field-heading > small"), lib = r(".composer-panel .library-inline");
+  return { initialBoxes: document.querySelectorAll(".idle-frame .idle-sun").length, artChildren: document.querySelector(".idle-art").children.length, title, hint, libraryButton: lib, libraryLeftAligned: lib.x === title.x, gapBelowHeading: lib.y - Math.max(title.bottom, hint.bottom), scrollWidth: document.documentElement.scrollWidth };
+});
+await mobile.screenshot({ path: path.join(out, "studio-idle-mobile.png") });
+
+report.faviconAssets = {};
+for (const asset of ["/favicon.svg", "/favicon.ico", "/apple-touch-icon.png"]) { const res = await fetch("http://127.0.0.1:8787" + asset); report.faviconAssets[asset] = { status: res.status, type: res.headers.get("content-type"), bytes: Number(res.headers.get("content-length")) }; }
 
 report.consoleErrors = errors;
 console.log(JSON.stringify(report, null, 2));

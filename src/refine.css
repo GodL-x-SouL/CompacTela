@@ -285,3 +285,29 @@ body, button, input, select, textarea { font-family: var(--sans); }
   .reference-grid { grid-template-columns: repeat(2, 1fr); }
   .precision-grid { gap: 9px 6px; }
 }
+
+/* Review pass 3 — invisible scroll chrome, uniform runtime menus, portrait polish. */
+html, body, *, *::before, *::after {
+  scrollbar-width: none !important;
+  -ms-overflow-style: none !important;
+  scrollbar-color: transparent transparent !important;
+}
+*::-webkit-scrollbar { display: none !important; width: 0 !important; height: 0 !important; background: transparent !important; }
+*::-webkit-scrollbar-thumb, *::-webkit-scrollbar-track, *::-webkit-scrollbar-corner { background: transparent !important; border: 0 !important; }
+.idle-sun { display: none !important; }
+
+@media (max-width: 820px) {
+  /* Navigation, logs and parameters sit at the far right of the phone header. */
+  .topbar-actions { margin-left: auto; flex: 0 0 auto; }
+  .topbar { justify-content: space-between; }
+
+  /* Running footer: only Stop is shown on phones, anchored to the right edge. */
+  .working-frame .work-foot { justify-content: flex-end; padding: 0; gap: 0; }
+  .working-frame .stop-button { margin-left: auto; min-height: 34px; height: 34px; padding: 0 15px; border-color: #784b3b; background: #211612; color: #ffd0b9; font-size: 8.5px; letter-spacing: .035em; }
+
+  /* Tray heading: title/hint on row one, Tela library trigger on its own left-aligned row. */
+  .composer-panel .field-heading { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; column-gap: 7px; row-gap: 11px; }
+  .composer-panel .field-heading > span { grid-column: 1; }
+  .composer-panel .field-heading > small { grid-column: 2; min-width: 0; flex: none; }
+  .composer-panel .field-heading .library-inline { grid-column: 1 / -1; justify-self: start; margin: 1px 0 0; flex: none; min-height: 31px; padding: 6px 9px; }
+}

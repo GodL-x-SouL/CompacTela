@@ -56,16 +56,16 @@ const ropeOptions: SelectOption[] = [
   { value: "local", label: "Local · resets per window" }, { value: "global", label: "Global · continuous clock" }
 ];
 const ditOptions: SelectOption[] = [
-  { value: "auto", label: "Auto · from checkpoint", hint: "Recommended" },
-  { value: "int8", label: "INT8 · highest fidelity", hint: "ConvRot tensorwise" },
-  { value: "w4a8", label: "W4A8 · native Tela", hint: "Compact 4-bit weights" },
-  { value: "bf16", label: "BF16 · reference", hint: "Full precision" }
+  { value: "auto", label: "Auto", hint: "Read precision from the checkpoint" },
+  { value: "int8", label: "INT8 · full fidelity", hint: "ConvRot tensorwise · recommended" },
+  { value: "w4a8", label: "W4A8 · native Tela", hint: "Compact four-bit weights" },
+  { value: "bf16", label: "BF16 · reference", hint: "Unquantized full precision" }
 ];
 const textOptions: SelectOption[] = [
-  { value: "auto", label: "Auto · from encoder" },
-  { value: "w4a8", label: "W4A8 · fastest", hint: "Recommended for T4" },
-  { value: "int8", label: "INT8 · full fidelity" },
-  { value: "bf16", label: "BF16 · reference" }
+  { value: "auto", label: "Auto", hint: "Infer precision from the text encoder" },
+  { value: "w4a8", label: "W4A8 · fastest", hint: "Recommended for T4 · lower RAM" },
+  { value: "int8", label: "INT8 · full fidelity", hint: "ConvRot tensorwise text weights" },
+  { value: "bf16", label: "BF16 · reference", hint: "Unquantized full precision" }
 ];
 const vaeOptions: SelectOption[] = [
   { value: "int8", label: "INT8 · native", hint: "Fastest decode" },
@@ -73,9 +73,11 @@ const vaeOptions: SelectOption[] = [
   { value: "fp16", label: "FP16 · reference", hint: "Higher memory use" }
 ];
 const qkvOptions: SelectOption[] = [
-  { value: "auto", label: "Auto · planner decides", hint: "Recommended" },
-  { value: "off", label: "Off" }, { value: "4096", label: "4096 rows" },
-  { value: "2048", label: "2048 rows" }, { value: "1024", label: "1024 rows" }
+  { value: "auto", label: "Auto", hint: "Planner chooses from free memory" },
+  { value: "off", label: "Off", hint: "Disable chunked QKV projection" },
+  { value: "4096", label: "4096 rows", hint: "T4-validated chunk size" },
+  { value: "2048", label: "2048 rows", hint: "Smaller working set" },
+  { value: "1024", label: "1024 rows", hint: "Lowest peak memory" }
 ];
 
 export function Inspector({ mode, form, setForm, catalog, health, open, onClose, onReset, onRefreshModels }: Props) {
@@ -215,10 +217,10 @@ export function Inspector({ mode, form, setForm, catalog, health, open, onClose,
             <div className="tuning-group">
               <div className="tuning-title"><Icon name="Gauge" size={14} /><span>{isH3 ? "Precision & runtime" : "Runtime"}</span></div>
               <div className="precision-grid">
-                {isH3 && <FieldLabel label="DiT precision"><SelectMenu ariaLabel="DiT precision" value={form.ditQuant} options={ditOptions} onChange={(ditQuant) => patch({ ditQuant: ditQuant as FormState["ditQuant"] })} /></FieldLabel>}
-                {isH3 && <FieldLabel label="Text precision"><SelectMenu ariaLabel="Text precision" value={form.textQuant} options={textOptions} onChange={(textQuant) => patch({ textQuant: textQuant as FormState["textQuant"] })} /></FieldLabel>}
-                {isH3Video && <FieldLabel label="VAE decode"><SelectMenu ariaLabel="VAE decode precision" value={form.vaePrecision} options={vaeOptions} onChange={(vaePrecision) => patch({ vaePrecision: vaePrecision as FormState["vaePrecision"] })} /></FieldLabel>}
-                {isH3Video && <FieldLabel label="QKV chunk"><SelectMenu ariaLabel="QKV chunk" value={form.qkvChunk} options={qkvOptions} onChange={(qkvChunk) => patch({ qkvChunk: qkvChunk as FormState["qkvChunk"] })} /></FieldLabel>}
+                {isH3 && <FieldLabel label="DiT precision"><SelectMenu panelWidth={300} ariaLabel="DiT precision" value={form.ditQuant} options={ditOptions} onChange={(ditQuant) => patch({ ditQuant: ditQuant as FormState["ditQuant"] })} /></FieldLabel>}
+                {isH3 && <FieldLabel label="Text precision"><SelectMenu panelWidth={300} ariaLabel="Text precision" value={form.textQuant} options={textOptions} onChange={(textQuant) => patch({ textQuant: textQuant as FormState["textQuant"] })} /></FieldLabel>}
+                {isH3Video && <FieldLabel label="VAE decode"><SelectMenu panelWidth={300} ariaLabel="VAE decode precision" value={form.vaePrecision} options={vaeOptions} onChange={(vaePrecision) => patch({ vaePrecision: vaePrecision as FormState["vaePrecision"] })} /></FieldLabel>}
+                {isH3Video && <FieldLabel label="QKV chunk"><SelectMenu panelWidth={300} ariaLabel="QKV chunk" value={form.qkvChunk} options={qkvOptions} onChange={(qkvChunk) => patch({ qkvChunk: qkvChunk as FormState["qkvChunk"] })} /></FieldLabel>}
               </div>
               <p className="field-note small">Leave precision and QKV chunk on auto. Tela selected <b>4096-row QKV, one head group and 23/50 resident blocks</b> for the 15-second INT8 run.</p>
             </div>

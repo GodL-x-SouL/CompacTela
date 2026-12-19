@@ -24,14 +24,7 @@ function IdleArtifact({ mode }: { mode: ModeDefinition }) {
       <div className="frame-corners"><i /><i /><i /><i /></div>
       <div className="idle-meta-top"><span>SCENE 00 / UNEXPOSED</span><span>STANDBY · READY FOR DIRECTION</span></div>
       <div className="idle-art" aria-hidden="true">
-        <div className="aperture-grid" />
-        <div className="idle-orbit o1" /><div className="idle-orbit o2" /><div className="idle-orbit o3" />
-        <div className="idle-crosshair h" /><div className="idle-crosshair v" />
-        <div className="idle-sun"><span>{mode.short.slice(0, 3)}</span></div>
         <div className="idle-watermark">tela</div>
-        <div className="film-perfs left">{[...Array(10)].map((_, i) => <i key={i} />)}</div>
-        <div className="film-perfs right">{[...Array(10)].map((_, i) => <i key={i} />)}</div>
-        <span className="coord c1">N 12° 00′ / E 03° 00′</span><span className="coord c2">EXPOSURE — WAITING</span>
       </div>
       <div className="idle-copy">
         <span className="eyebrow accent"><span /> {mode.family}</span>
