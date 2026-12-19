@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1344 1000">
+  <defs><radialGradient id="b" cx="54%" cy="42%" r="75%"><stop stop-color="#54304a"/><stop offset=".55" stop-color="#261a2a"/><stop offset="1" stop-color="#0e0b0f"/></radialGradient><linearGradient id="skin" x1="0" x2="1" y2="1"><stop stop-color="#d2a17e"/><stop offset="1" stop-color="#86543d"/></linearGradient><filter id="n"><feTurbulence baseFrequency=".7" numOctaves="3" stitchTiles="stitch"/><feColorMatrix values="1 0 0 0 0 0 1 0 0 0 0 0 1 0 0 0 0 0 .1 0"/></filter></defs>
+  <rect width="1344" height="1000" fill="url(#b)"/>
+  <g opacity=".2" stroke="#f8c9a8" fill="none"><rect x="70" y="64" width="1204" height="872"/><path d="M70 100H1274M70 900H1274M108 64V936M1236 64V936"/></g>
+  <path d="M526 900 C520 702 545 549 643 522 C760 491 836 599 848 900Z" fill="#161018"/><path d="M607 566 C620 488 577 412 602 326 C624 250 729 254 759 331 C784 400 766 489 725 550 C699 585 638 602 607 566Z" fill="url(#skin)"/>
+  <path d="M588 407 C566 307 617 234 684 230 C770 225 817 291 791 408 C770 324 735 302 674 305 C638 310 614 343 588 407Z" fill="#171015"/>
+  <path d="M610 370 C604 344 609 315 626 284 M745 300 C768 334 783 365 787 398" stroke="#4b2d22" stroke-width="15" fill="none"/>
+  <g fill="#f3dfc6"><text x="54" y="190" font-family="Georgia,serif" font-size="314" letter-spacing="-18">FORM</text></g>
+  <text x="78" y="272" fill="#f76f4d" font-family="monospace" font-size="19" letter-spacing="8">THE SHAPE OF IDEAS · ISSUE 01</text>
+  <text x="82" y="743" fill="#f1c5a6" font-family="Georgia,serif" font-size="48" font-style="italic">Make room</text><text x="82" y="795" fill="#f1c5a6" font-family="Georgia,serif" font-size="48" font-style="italic">for better questions.</text>
+  <rect x="1104" y="694" width="117" height="158" fill="#f76f4d"/><text x="1120" y="792" fill="#1b0d0b" font-family="Georgia,serif" font-size="81">46</text>
+  <text x="82" y="918" fill="#d7b6a2" font-family="monospace" font-size="14" letter-spacing="4">IDEOGRAM 4.6 DEV / TYPOGRAPHIC STUDY</text>
+  <rect width="1344" height="1000" filter="url(#n)"/>
+</svg>

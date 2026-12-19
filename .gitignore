@@ -1,0 +1,12 @@
+node_modules/
+dist/
+.compac-tela/
+*.log
+*.tmp
+.DS_Store
+
+# Raw inspiration screenshots/GIFs stay local; the app uses its own bundled assets.
+cli-hud*.gif
+seppia-*.png
+seppia-*.gif
+tela-banner-dark.png

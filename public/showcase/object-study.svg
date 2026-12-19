@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1344 768">
+  <defs><radialGradient id="bg" cx="34%" cy="32%" r="88%"><stop stop-color="#8e5f4b"/><stop offset=".39" stop-color="#4e332b"/><stop offset="1" stop-color="#100d0c"/></radialGradient><linearGradient id="vase" x1="0" x2="1"><stop stop-color="#1c1311"/><stop offset=".45" stop-color="#6e4636"/><stop offset=".68" stop-color="#3b241d"/><stop offset="1" stop-color="#1a1210"/></linearGradient><filter id="g"><feTurbulence baseFrequency=".8" numOctaves="2"/><feColorMatrix values="1 0 0 0 0 0 1 0 0 0 0 0 1 0 0 0 0 0 .09 0"/></filter></defs>
+  <rect width="1344" height="768" fill="#0e0b0a"/><rect width="1344" height="768" fill="url(#bg)"/>
+  <path d="M0 572H1344V768H0Z" fill="#1d1411"/><path d="M796 572H1344V768H796Z" fill="#2b1b16" opacity=".72"/>
+  <g opacity=".22" stroke="#f2c7a3" fill="none"><rect x="80" y="72" width="1184" height="624"/><path d="M80 377H1264M888 72V696"/></g>
+  <ellipse cx="768" cy="605" rx="275" ry="36" fill="#070605" opacity=".6"/>
+  <path d="M700 592 C681 458 652 429 672 336 C686 279 730 278 743 335 C766 430 736 466 732 592Z" fill="url(#vase)"/>
+  <path d="M678 397 C722 380 754 381 793 405 M690 509 C723 494 747 493 776 505" stroke="#bf8060" opacity=".35" fill="none"/>
+  <path d="M671 323 C658 272 670 240 709 232 C748 231 770 273 744 326 C727 291 704 275 671 323Z" fill="#391d18"/><path d="M701 242 C701 183 711 153 739 122 M711 244 C730 188 756 164 789 151 M695 244 C676 190 645 173 617 165" stroke="#ca9572" stroke-width="3" fill="none"/><g fill="#e9bc91"><circle cx="742" cy="123" r="8"/><circle cx="780" cy="145" r="8"/><circle cx="794" cy="153" r="6"/><circle cx="624" cy="161" r="7"/><circle cx="612" cy="167" r="5"/></g>
+  <path d="M80 110H420" stroke="#f76f4d" stroke-width="3"/><text x="80" y="157" fill="#f2d2b9" font-family="monospace" font-size="14" letter-spacing="4">MATERIAL / LIGHT / SHADOW</text>
+  <text x="80" y="630" fill="#f7e6d2" font-family="Georgia,serif" font-size="78" font-style="italic">Still, with weight.</text><text x="84" y="672" fill="#bc9a82" font-family="monospace" font-size="12" letter-spacing="3">H3 IMAGE EDIT · STUDY IN UMBER</text>
+  <rect width="1344" height="768" filter="url(#g)"/>
+</svg>

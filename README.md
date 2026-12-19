@@ -1,35 +1,236 @@
 # CompacTela
 
-CompacTela will become the web interface for Tela. This is a temporary
-README; no WebUI source code has been added yet.
+**A quiet, local-first studio for [Tela](https://github.com/sfumato-ai/tela)** — the bare-metal C++/CUDA engine for MiniMax-H3 video, H3 Image stills, Ideogram 4.6, and native upscaling.
 
-## Prebuilt Tela for Colab T4
+CompacTela wraps Tela in a focused creative workspace: a warm sepia-dark palette, cream type, a single coral signal colour, hard rectangular edges and mono telemetry. It is an independent WebUI; your prompts, uploads, weights and finished renders stay on your machine.
 
-The initial release distributes a Linux x86_64 build of **Tela v0.5.25** for
-the **Tesla T4 (`sm_75`)** on **CUDA 13.0**:
+![CompacTela Studio](docs/preview-studio.png)
 
-[Tela v0.5.25 — sm_75 T4 build](https://github.com/GodL-x-SouL/CompacTela/releases/tag/tela-build-v0.5.25-sm75-cu130)
+## What changed in this polish pass
 
-| File | SHA-256 |
+- **Themed dropdowns everywhere.** Every native `<select>` was replaced by a custom accessible listbox with its own trigger, check marks, hover/active state, keyboard navigation and portalled popup. Open menus can no longer be clipped by a scrolling rail.
+- **Balanced Precision & runtime grid.** The four H3 runtime controls (DiT precision, Text precision, VAE decode, QKV chunk) now sit in a roomy **2 × 2 grid** instead of being squeezed into one row/column.
+- **Honest telemetry graph.** The sidebar sparkline is plotted point-for-point from the last 32 GPU-utilisation samples delivered by `/api/telemetry` and SSE. No decorative curve is drawn. With no NVIDIA telemetry it stays flat and says so; in Preview Fixture mode it plots the labelled simulated feed.
+- **Existing Tela media library.** Reference trays and single-image/video plates now offer **Choose from Tela library**. Browse, filter and select files already in Tela's input or output folders without uploading copies. Folders are configurable in Connect; Colab typically uses `/content/tela/input` and `/content/tela/output`.
+- **Cleaner composer footer.** The tiny `⌘ + ↵` keycap hint was removed. The footer is quiet until a job is actually queued or the engine is offline.
+- **One minimal type family.** Instrument Serif was removed from code, CSS and dependencies. UI labels, display headings, marquee text, recipes and HUD numerals now use Manrope with JetBrains Mono for technical values. The italic tagline at the top of the studio is upright, quieter and more legible.
+- **Shorter header, calmer surfaces.** Top bar reduced to **56 px** on desktop and **52 px** on phones. The empty stage no longer has film-perforation boxes, orbit rings, crosshair lines, grid lines or corner brackets — only a restrained warm field and typography.
+- **Clearer sessions boundary.** The Sessions panel now ends in a real one-pixel divider before Engine Telemetry.
+- **Mobile / portrait overhaul.** Phone and tablet layouts now have a compact icon-first top bar, horizontally scrollable mode rail, full-width composer action, touch-sized controls, two-column references, reorganized running/output cards, and full-height themed parameter, library, log and navigation drawers. Verified at 390 × 844 without horizontal scrolling.
+
+| Refined mobile studio | Tela media library |
 |---|---|
-| `tela-v0.5.25-sm75-cu130-linux-x86_64.tar.gz` | `2c58d6c4a55d79de9175aa4edf1106685d62471228b965945aa4e6d26972d9be` |
-| `tela-v0.5.25-sm75-cu130-linux-x86_64.tar.zst` | `8f14083451df1f13a7744796ccc630eecc0e8a4a8acc82e5f49d220a1a5f0437` |
+| ![Running studio](docs/preview-mobile.png) | ![Tela media library](docs/preview-library-picker.png) |
 
-The archives contain `tela-dist/bin/tela`, Tela's runtime assets and presets,
-headers, build provenance, and build/doctor logs. They were built from upstream
-Tela commit `864dd152aafde587110d46b01aa614e7b7d041ae` with CUDA 13.0,
-g++ 13.3, CMake 3.31.10, and Ninja. The executable targets `sm_75` only and
-expects the CUDA 13 runtime libraries already present on the Colab T4 image.
+> All UI screenshots in this repository were captured from the running app. The raw Seppia/Tela inspiration captures used during design remain local and are not committed.
 
-### Download in Colab
+## Capabilities
+
+### Motion — MiniMax-H3
+
+| Mode | Tela invocation | Notes |
+|---|---|---|
+| **Reference to Video** | Ref2VA checkpoint + `--ref` | Primary mode. Up to four visual slots in the UI; files can be uploaded, dragged in, or picked from Tela's media library. Prompt tags `<Picture 1..4>` bind identity, wardrobe and place. |
+| **Text to Video** | FL2VA checkpoint, prompt only, `--audio generate` | Native stereo audio is generated jointly with video. |
+| **First Frame to Video** | FL2VA + `--first-frame` | Pin the opening still. |
+| **First & Last Frame** | FL2VA + `--first-frame --last-frame` | Both endpoints must be uploaded or selected from the library. |
+| **Continue a Clip** | H3 + `--extend <upload>` | Continue a clip from its tail with generated sound. |
+
+Video controls: 24 fps H3 cadence, standard durations and valid frame grid, size presets (480p `864×480`, 768p `1344×768`, tall and square), sampler, steps, CFG, video/audio flow shifts, seed, native audio toggle, optional LoRA and placement (`branch`/`fold`).
+
+### Stills
+
+| Mode | Engine | Highlights |
+|---|---|---|
+| **H3 Image · Text to Image** | MiniMax-H3-Image | Dedicated image DiT and auto-selected image VAE. |
+| **H3 Image · Edit** | MiniMax-H3-Image | Multi-reference composition/editing, up to four tray slots. |
+| **Ideogram 4.6 · Text to Image** | Ideogram 4.6 dev | Typography-led generation; steps, CFG, seed, negative prompt. |
+| **Ideogram 4.6 · Edit** | Ideogram 4.6 dev | Snapback toggle locks untouched pixels and composition. |
+| **Ideogram 4.6 · Inpaint** | Ideogram 4.6 dev | Canvas + mask picker, invert, feather, denoise strength, negative prompt. |
+
+### Finishing
+
+- **Upscale** with RelayVSR 2×, RelayVSR 4×, SeedVR2 3B or SeedVR2 7B Sharp. Drop an image or clip, or pick existing media from Tela's input/output library. Tela preserves original audio and frame rate.
+
+### Studio features
+
+- **Responsive workspace:** left sessions/telemetry rail, central output stage and composer, right parameters rail on wide displays. Parameters and navigation become drawers on smaller screens.
+- **Output stage:** idle editorial state, animated live-render HUD, decoded video/image with actions to download, reuse settings, view logs or delete, plus render telemetry strip.
+- **Telemetry HUD:** real GPU utilisation, VRAM, host RAM, power, temperature and CPU thread count via `nvidia-smi` when available. The sparkline shows measured history, not a canned curve.
+- **Sessions:** active, queued, failed, cancelled and completed renders persist in history with status, mode and elapsed time.
+- **Library:** filterable gallery of all artifacts with output posters/video preview and reuse settings.
+- **Recipes:** eight art-directed briefs including the validated four-reference house walkthrough and five-look studio transformation.
+- **Logs drawer:** exact Tela argv preview plus captured stdout/stderr, line-numbered with semantic colouring.
+- **Connect dialog:** probe Tela, choose model root, media folders and spill directory without editing files.
+
+## Quick start
+
+Requirements: **Node.js 20+** and npm. Real generation also requires a Tela binary and compatible weights.
 
 ```bash
-wget -q https://github.com/GodL-x-SouL/CompacTela/releases/download/tela-build-v0.5.25-sm75-cu130/tela-v0.5.25-sm75-cu130-linux-x86_64.tar.gz
-tar -xzf tela-v0.5.25-sm75-cu130-linux-x86_64.tar.gz
-chmod +x tela-dist/bin/tela
-TELA_MODELS=/content/tela-models tela-dist/bin/tela doctor
+npm install
+npm run build
+npm start
+# → http://127.0.0.1:8787
 ```
 
-For `.tar.zst`, install `zstd` and extract with `tar --zstd -xf`.
+### Preview without a GPU or Tela binary
 
-_This README is a placeholder and will be replaced when WebUI development begins._
+```bash
+npm run preview:demo
+# → http://127.0.0.1:8787
+```
+
+Preview Fixture mode is intentionally explicit: the top bar shows **PREVIEW FIXTURE**, the HUD says its values are sample data, and every fixture job is simulated. No executable is launched. The house/fashion contact-sheet posters come from our real T4 validation runs; other posters are original SVG illustrations. Launch a simulated job with **Render motion** to inspect live progress, the HUD graph and animated status.
+
+### Development
+
+```bash
+npm run dev
+# Vite UI with HMR → http://127.0.0.1:5173
+# API + SSE           → http://127.0.0.1:8787
+```
+
+## Connecting Tela
+
+Open **Connect** in the top bar. Values persist in `.compac-tela/config.json`, which is gitignored.
+
+| Field | Default | What it does |
+|---|---|---|
+| **Tela executable** | `TELA_BIN` or `tela` | Name on PATH or absolute executable path. |
+| **Model root** | `TELA_MODELS` or `~/.tela/models` | Recursively scanned for compatible checkpoints, text encoders, LoRAs and upscalers. |
+| **Input media library** | `TELA_INPUT`, or `/content/tela/input` on Colab when `/content/tela` exists | Existing images/videos offered by **Choose from Tela library → Inputs**. Files are referenced in place. |
+| **Output library** | `TELA_OUTPUT`, or `/content/tela/output` on Colab when `/content/tela` exists | Destination for new renders and source for **Outputs** in the library picker. |
+| **Spill directory** | `.compac-tela/spill` | Tela's NVMe/O_DIRECT spill shards. Put this on fast local disk, never on a network mount or RAM disk. |
+
+On this Windows review machine Tela is unavailable, so Connect reports **ENGINE OFFLINE** and explains why. On Linux the same probe runs `tela version`; a reachable binary shows its version and the Discovered model ticket updates after saving or pressing **Refresh discovered models**.
+
+The configurable input/output paths matter because Tela distributions and Colab notebooks differ. CompacTela defaults to the common `/content/tela/input` and `/content/tela/output` layout when `/content/tela` exists, but you can point either at your actual directories. The picker lists PNG, JPEG, WebP, GIF, MP4, MOV and WebM files (up to three levels deep). Previewing selected library assets is served through `/api/library/file` with a path-escape check. Files are never copied into the upload store.
+
+## T4 tuning carried into the UI
+
+The defaults come from measured runs on a standard Colab Tesla T4 with 15,360 MiB VRAM and 12 GiB host RAM — not from desktop extrapolation.
+
+### Memory profiles
+
+| Preset | VRAM ceiling | Host RAM ceiling | When to use |
+|---|---:|---:|---|
+| **T4 · Safe** | 14 GB | 8 GB | Default. Recommended for a strict ~10 GiB usable-RAM envelope. Earlier INT8 768p runs peaked ~7.56 GiB RSS at this setting. |
+| **T4 · Max** | 14 GB | 9 GB | Highest measured utilization: completed a 15.083 s, four-reference, 1344×768 INT8 video. Peak VRAM **13.06 GiB**; process RSS **10.48 GiB**; host used ~11 GiB of 12 GiB. Thin but successful on the actual T4. |
+| **Balanced** | 13 GB | 8 GB | Shared display or another CUDA process needing extra VRAM headroom. |
+| **Auto** | planner | planner | Tela sizes both pools from actual free memory. |
+
+The UI shows the measured headroom warning beside these controls. Requesting 14 GB yields Tela's 13,374 MiB usable planning budget after its CUDA-context and safety reserves. Do not request all 15 GB while the desktop/compositor is using the GPU.
+
+### Long clips: 768p, four references, 15 seconds
+
+Auto windowing turns on above 192 frames. For 362 frames at 24 fps (15.083 s), the validated plan is:
+
+- `--window-frames 192 --window-overlap 22 --window-blend warmup:4:5 --window-rope local`
+- Two windows. Warm-up steps are sequential; the last two are joint MultiDiffusion polish.
+- Spark sparse attention stays at default top-k 20% with two dense warm-up steps. Keep it there for fidelity.
+- Leave DiT precision, text precision, VAE decode and QKV chunk on **Auto** unless benchmarking. Tela selected 4096-row QKV chunking, one head group, 23/50 resident blocks and 27 streamed blocks for the long INT8 run.
+- Six Euler steps, CFG 1.0, shifts 12/3, seed 42, native audio enabled.
+
+In our T4 validation, the full 15-second run completed in **55 minutes wall time**: DiT 2,757 s, encode 180 s, decode 243 s, other 65 s. That is a long job; leaving the browser is fine because the backend process owns the render. This is a measured high-utilization configuration, not a claim of the global mathematical optimum.
+
+### Checkpoint compatibility
+
+- Olivia Rossi Sulphur3 **INT8-ConvRot** (`int8_tensorwise`, ConvRot-256) loads in Tela and ran successfully at 480p, 768p and 15 s.
+- Tela-native **W4A8** checkpoints are supported and faster on T4.
+- Third-party ComfyUI `asym_w4a8_int8` files are a different packing/scaling format. Tela v0.5.25 cannot load them; pick native W4A8 or INT8 in the model selector.
+
+## Reference images vs existing media
+
+CompacTela offers two paths for every image/video slot:
+
+1. **Upload / drop** — the browser sends the file to `/api/uploads`; it is stored under `.compac-tela/uploads` and referenced by absolute path in the Tela command.
+2. **Choose from Tela library** — opens the new media picker with **Inputs** and **Outputs** tabs, folder path, search, rescan, thumbnails and file sizes. Choosing an item fills the open slot/tray directly from its original path. No duplicate file is written.
+
+The picker is available from the reference tray header and from each single plate (first frame, last frame, source clip, upscale input, canvas, mask). `Rescan` refreshes after you add files or finish renders. The README's preview fixture supplies sample entries; in real mode paths come from your configured folders.
+
+## Architecture
+
+```text
+src/
+  App.tsx                  state, SSE client, job submission, library picker orchestration
+  components/
+    Topbar / Sidebar        brand, navigation, sessions, real-history HUD sparkline
+    ModePicker / Stage      mode deck, idle art, live run HUD, result viewer, failure state
+    Composer                references, plates, prompts, Tela-library trigger, render button
+    Inspector               model/output/sampling/memory/engine controls
+    SelectMenu.tsx          custom accessible portalled listbox
+    GalleryModal.tsx        existing Tela input/output media picker
+    Views / Overlays        Library, Recipes, Connect, Logs, toasts
+  data/studio.ts            mode defaults, memory presets, duration/size presets, recipes
+  lib/                      typed fetch/upload client and formatting helpers
+  styles.css                base layout, sidebar, stage, motion and empty-state art
+  components.css            composer and inspector surfaces
+  surfaces.css              archive, recipes, dialogs and base responsive rules
+  refine.css                review fixes: sans typography, selects, 2×2 grid, picker, portrait
+shared/modes.json           single registry used by both React and Express
+server/
+  index.mjs                 API, SSE, uploads, media library scanner, queue, telemetry
+  engine.mjs                pure argv builder + validation
+  demo.mjs                  explicit preview fixture only when COMPAC_DEMO=1
+public/showcase/            labelled fixture posters / SVG illustrations
+tests/engine.test.mjs       Node test suite
+scripts/ui-smoke.mjs        Playwright-core system-Chrome visual/behaviour checks
+docs/                       preview screenshots referenced by this README
+```
+
+### API surface
+
+| Route | Purpose |
+|---|---|
+| `GET /api/health` | Engine probe, version, configured folders, app metadata. |
+| `GET /api/models` | Classified model catalog (H3 Ref2VA/FL2VA, H3 Image, Ideogram, encoders, LoRAs, upscalers). |
+| `GET /api/library` | Read-only input/output media listings with names, paths, thumbnails URLs and sizes. |
+| `GET /api/library/file?scope=input\|output&name=…` | Safely streams a listed existing media file. |
+| `POST /api/uploads` | Validated multipart upload (250 MB limit; image/video/audio extensions). |
+| `GET /api/uploads/:name` | Preview uploaded media. |
+| `GET\|POST /api/jobs` | List or create render jobs. Jobs queue one at a time against the single GPU. |
+| `POST /api/jobs/:id/cancel` | Stop a queued/running Tela child; cleans partial output. |
+| `DELETE /api/jobs/:id` | Remove a finished/failed record. |
+| `GET /api/outputs/:name` | Serve completed MP4/PNG from the configured output folder. |
+| `PUT /api/config` | Persist executable/model/input/output/spill paths and re-probe Tela. |
+| `GET /api/telemetry` | Current real hardware reading plus history buffer. |
+| `GET /api/events` | SSE stream of jobs, log lines, progress, telemetry and health. |
+
+Tela is spawned without a shell from an argv array, so metacharacters in prompts never become commands. Output is stripped of ANSI escapes and captured into the Logs drawer. Real jobs parse `[tela:perf]` and `window_step` lines when emitted; elapsed time is always live. Telemetry is sampled every second. In demo mode none of these processes are launched.
+
+## Validation
+
+```bash
+npm run build          # strict TypeScript + production Vite bundle
+npm test               # 11/11 command-builder tests
+node scripts/ui-smoke.mjs   # requires demo server + system Chrome
+```
+
+The final automated browser pass at 1920×1080 and 390×844 confirmed:
+
+- **0** native `<select>` elements; custom listbox opens, lists themed options, closes with Escape, radius 0.
+- Precision & runtime controls at x offsets 1591/1745 and two y rows — actual **2 × 2** geometry.
+- HUD sparkline path changes across telemetry samples and its accessible label contains those measured percentages.
+- Tela library opens with 4 sample inputs and 4 outputs; selecting one fills the reference tray.
+- Empty stage film perforations, orbit rings, crosshairs and corner brackets all compute to `display:none`.
+- Header 56 px desktop / 52 px phone; sessions have a 1 px bottom rule.
+- Display and heading fonts resolve to Manrope / Manrope Variable (no Instrument Serif); the tagline hint is upright (`font-style: normal`). Technical HUD/mono labels intentionally use JetBrains Mono.
+- Mobile Studio, Parameters drawer, sidebar, Library and Recipes all have `scrollWidth === 390`; no horizontal overflow.
+- **0 browser console errors**.
+
+Real non-demo backend was also tested separately: offline health, empty catalog and explicit 503 rejection work; with injected temporary folders `/api/library` listed existing PNG/JPG, served them over HTTP 200 and rejected `../` traversal with 403.
+
+## Notes and limitations
+
+- Actual new-UI inference is wired to the tested argv contract but was not run on this Windows host because the upstream binary is Linux-only. Use Linux/WSL/Colab for real generation.
+- Preview Fixture mode is purely illustrative. Nothing produced while `COMPAC_DEMO=1` is a real model render.
+- Tela currently runs one GPU job per CompacTela process. Multiple browser tabs share that local queue.
+- Some advanced Tela features (storyboards, RefMods, video-to-video controls, dubbing, spectral tracing) are intentionally not exposed yet; the mode registry and builder are structured for adding them.
+- Tela is BUSL-1.1 licensed by its authors. CompacTela is independent and not affiliated with Tela or Seppia.
+
+## Credits
+
+- Inference and model support: [sfumato-ai/tela](https://github.com/sfumato-ai/tela).
+- Visual direction: supplied Seppia chat UI, Seppia demo GIF, Tela HUD GIFs and Tela banner. No raw inspiration assets are redistributed in this repository.
+- Bundled fonts: Manrope Variable and JetBrains Mono Variable via Fontsource.

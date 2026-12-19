@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1344 768">
+  <defs>
+    <radialGradient id="bg" cx="68%" cy="38%" r="85%"><stop offset="0" stop-color="#d19a70"/><stop offset=".24" stop-color="#966349"/><stop offset=".54" stop-color="#493226"/><stop offset="1" stop-color="#100c0a"/></radialGradient>
+    <linearGradient id="coat" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#d9b28c"/><stop offset="1" stop-color="#6d4a35"/></linearGradient>
+    <filter id="grain"><feTurbulence baseFrequency=".75" numOctaves="3" stitchTiles="stitch"/><feColorMatrix values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 .09 0"/></filter>
+  </defs>
+  <rect width="1344" height="768" fill="#0d0b09"/><rect width="1344" height="768" fill="url(#bg)"/>
+  <g opacity=".25" stroke="#f5d7bd" fill="none"><rect x="852" y="90" width="320" height="320"/><rect x="790" y="154" width="444" height="444"/><path d="M0 590H1344M220 0V768M1100 0V768"/></g>
+  <ellipse cx="956" cy="632" rx="214" ry="223" fill="#21150f" opacity=".65"/>
+  <path d="M821 719 C790 570 822 443 932 411 C1034 382 1109 447 1148 567 C1176 653 1140 720 1062 748 C974 767 864 756 821 719Z" fill="url(#coat)" opacity=".95"/>
+  <path d="M928 429 C885 337 885 253 930 203 C980 151 1050 180 1074 264 C1091 336 1062 407 1016 444 C993 459 953 459 928 429Z" fill="#bd8865"/>
+  <path d="M902 314 C875 241 894 169 976 155 C1055 143 1104 209 1082 315 C1061 253 1019 210 970 220 C930 228 918 266 902 314Z" fill="#231712"/>
+  <path d="M927 421 L993 462 L1031 426 L1061 555 L983 591 L902 531Z" fill="#e6c6a1"/>
+  <g opacity=".48" stroke="#ffe6d2"><path d="M650 0V768" stroke-width="1"/><path d="M0 228H1344" stroke-width="1"/></g>
+  <rect x="62" y="58" width="218" height="30" fill="#170f0b" opacity=".7"/><text x="76" y="79" fill="#f7c4a1" font-family="monospace" font-size="13" letter-spacing="3">H3 IMAGE / STUDY 03</text>
+  <text x="62" y="592" fill="#f4e8d8" font-family="Georgia,serif" font-size="86" font-style="italic">The linen</text><text x="68" y="664" fill="#e8c6a7" font-family="Georgia,serif" font-size="72">portrait.</text><text x="72" y="710" fill="#cdb29c" font-family="monospace" font-size="13" letter-spacing="3">SAND · UMBER · WINDOW LIGHT</text>
+  <rect width="1344" height="768" filter="url(#grain)" opacity=".8"/>
+</svg>

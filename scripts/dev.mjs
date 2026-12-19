@@ -1,0 +1,8 @@
+import { spawn } from "node:child_process";
+const npm = process.platform === "win32" ? "npm.cmd" : "npm";
+const api = spawn(process.execPath, ["server/index.mjs"], { stdio: "inherit", env: process.env });
+const web = spawn(npm, ["run", "dev:web"], { stdio: "inherit", shell: process.platform === "win32", env: process.env });
+function stop(code = 0) { try { api.kill(); } catch {} try { web.kill(); } catch {} process.exit(code); }
+api.on("exit", (code) => { if (code) stop(code); });
+web.on("exit", (code) => { if (code) stop(code); });
+process.on("SIGINT", () => stop()); process.on("SIGTERM", () => stop());
