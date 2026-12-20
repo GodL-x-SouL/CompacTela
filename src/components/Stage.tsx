@@ -1,6 +1,7 @@
 import { Icon } from "./Icon";
 import { formatBytes, formatClock, formatSeconds, maskPrompt } from "../lib/format";
 import { formatDuration } from "../data/studio";
+import { conciseLogLine } from "../lib/logs";
 import type { Job, ModeDefinition, Telemetry } from "../types";
 
 interface Props {
@@ -46,7 +47,7 @@ function WorkingStage({ job, now, telemetry, onCancel }: { job: Job; now: number
   const elapsed = job.startedAt ? Math.max(job.elapsedMs || 0, now - job.startedAt) : job.elapsedMs || 0;
   const progress = job.progress || { phase: "queued", percent: 0, label: "Queued", indeterminate: true };
   const percent = Math.max(0, Math.min(100, progress.percent || 0));
-  const lines = (job.log || []).slice(-5);
+  const lines = (job.log || []).map(conciseLogLine).filter((line): line is string => Boolean(line)).slice(-5);
   const queued = job.status === "queued";
   const gpu = telemetry?.gpu;
   return (
@@ -80,7 +81,7 @@ function WorkingStage({ job, now, telemetry, onCancel }: { job: Job; now: number
           </div>
           <div className="work-log" aria-live="polite">
             {lines.length === 0 && <div className="log-empty"><span className="cursor-block" /> Attaching to Tela output…</div>}
-            {lines.map((line, i) => <div key={`${line}-${i}`} className={i === lines.length - 1 ? "latest" : ""}><span>›</span>{line.replace(/^\[tela:perf[^\]]*\]\s*/, "perf · ").slice(0, 138)}</div>)}
+            {lines.map((line, i) => <div key={`${line}-${i}`} className={i === lines.length - 1 ? "latest" : ""}><span>›</span>{line}</div>)}
           </div>
         </div>
       </div>

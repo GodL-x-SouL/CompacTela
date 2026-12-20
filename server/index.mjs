@@ -8,6 +8,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { buildRenderCommand, clampNumber, inferPrecision, modeById, modes, snapFramesUp } from "./engine.mjs";
 import { DemoEngine } from "./demo.mjs";
+import { advanceProgress } from "./progress.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, "..");
@@ -191,9 +192,26 @@ const telemetryHistory = [];
 if (!demo) {
   const saved = loadJson(JOBS_PATH, []);
   if (Array.isArray(saved)) {
-    jobs = saved.map((job) => ["running", "queued"].includes(job.status)
-      ? { ...job, status: "failed", endedAt: Date.now(), error: "The CompacTela server stopped while this render was running.", log: [...(job.log || []), "[compac] server restarted before completion"] }
-      : job);
+    let migrated = false;
+    jobs = saved.map((job) => {
+      if (!["running", "queued"].includes(job.status)) return job;
+      migrated = true;
+      // Older builds finalized the artifact and progress but forgot to flip
+      // status from running -> completed. Recover those finished jobs so
+      // existing renders reappear in Studio and Library after upgrading.
+      if (job.status === "running" && job.progress?.phase === "done" && job.output?.path && fs.existsSync(job.output.path)) {
+        const endedAt = job.endedAt || Date.now();
+        return { ...job, status: "completed", endedAt, elapsedMs: job.elapsedMs || Math.max(0, endedAt - (job.startedAt || endedAt)), exitCode: job.exitCode ?? 0 };
+      }
+      const endedAt = Date.now();
+      return {
+        ...job, status: "failed", endedAt, elapsedMs: job.startedAt ? Math.max(0, endedAt - job.startedAt) : 0,
+        error: "The CompacTela server stopped while this render was running.",
+        progress: { phase: "failed", percent: 0, label: "Render interrupted", indeterminate: false },
+        log: [...(job.log || []), "[compac] server restarted before completion"]
+      };
+    });
+    if (migrated) persistJobs();
   }
 }
 
@@ -239,7 +257,7 @@ function makeJob(payload) {
 
 function finishJob(job, status, code, signal) {
   job.endedAt = Date.now();
-  job.elapsedMs = job.endedAt - job.startedAt;
+  job.elapsedMs = job.startedAt ? Math.max(0, job.endedAt - job.startedAt) : 0;
   job.exitCode = code;
   if (job.cancelRequested) status = "cancelled";
   if (status === "completed") {
@@ -263,6 +281,11 @@ function finishJob(job, status, code, signal) {
   }
   if (status === "cancelled") job.progress = { phase: "cancelled", percent: 0, label: "Stopped by you", indeterminate: false };
   if (status !== "completed" && job.cancelRequested && fs.existsSync(job.output.path)) { try { fs.unlinkSync(job.output.path); } catch {} }
+  // This assignment is the authoritative lifecycle transition. It stops the
+  // frontend elapsed clock, switches Run state to finished, renders the output
+  // viewer and includes the artifact in the Library count.
+  job.status = status;
+  delete job._samplingHints;
   persistJobs();
   broadcast({ type: "jobs", jobs });
 }
@@ -295,7 +318,7 @@ function pumpQueue() {
     stream.setEncoding("utf8");
     stream.on("data", (chunk) => {
       pending += chunk;
-      const lines = pending.split(/\r?\n/);
+      const lines = pending.split(/\r\n|\n|\r/);
       pending = lines.pop() ?? "";
       for (const raw of lines) {
         const line = stripAnsi(raw).trimEnd();
@@ -303,16 +326,7 @@ function pumpQueue() {
         job.log.push(line);
         if (job.log.length > 1800) job.log.splice(0, job.log.length - 1800);
         logDirty = true;
-        if (/ready in/i.test(line)) job.progress = { phase: "sampling", percent: 8, label: "Weights ready · sampling", indeterminate: true };
-        const w = line.match(/window_step phase=(\w+) window=(\d+)\/(\d+) step=(\d+)\/(\d+)/);
-        if (w) {
-          const step = Number(w[4]), total = Number(w[5]);
-          job.progress = { phase: w[1] === "joint" ? "polishing" : "sampling", percent: Math.min(90, 8 + Math.round((step / total) * (w[1] === "joint" ? 78 : 58))), label: `${w[1] === "joint" ? "Joint polish" : `Warm-up · window ${w[2]}/${w[3]}`} · step ${step}/${total}`, indeterminate: false };
-        }
-        const jw = line.match(/window_step phase=joint step=(\d+)\/(\d+) windows=(\d+)/);
-        if (jw) job.progress = { phase: "polishing", percent: Math.min(92, 75 + Math.round((Number(jw[1]) / Number(jw[2])) * 15)), label: `Joint polish · ${jw[3]} windows · step ${jw[1]}/${jw[2]}`, indeterminate: false };
-        if (/video_vae loaded|decode video_vae/i.test(line)) job.progress = { phase: "decoding", percent: 94, label: "Decoding video + audio", indeterminate: true };
-        if (/\[tela:perf\]/.test(line) || /^render .*·/.test(line)) { job.progress.phase = "finalizing"; job.progress.percent = 98; job.progress.label = "Finalising container"; job.progress.indeterminate = false; }
+        advanceProgress(job, line);
       }
       emitLog();
     });

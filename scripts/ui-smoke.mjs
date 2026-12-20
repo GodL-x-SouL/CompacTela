@@ -158,13 +158,23 @@ report.mobile = await mobile.evaluate(() => ({ innerWidth, scrollWidth: document
 report.mobileRun = await mobile.evaluate(() => {
   const r = (sel) => { const el = document.querySelector(sel); const b = el?.getBoundingClientRect(); return b ? { x: Math.round(b.x), y: Math.round(b.y), w: Math.round(b.width), h: Math.round(b.height), right: Math.round(b.right), bottom: Math.round(b.bottom) } : null; };
   const actions = r(".topbar-actions"), buttons = [...document.querySelectorAll(".topbar-actions .top-action")].map((el) => { const b = el.getBoundingClientRect(); return { x: Math.round(b.x), right: Math.round(b.right), w: Math.round(b.width), label: el.getAttribute("aria-label") }; });
-  return { viewportWidth: innerWidth, headerActions: actions, headerButtons: buttons, actionsAtRight: actions.right === innerWidth && buttons.every((b) => b.x >= actions.x), workFoot: r(".work-foot"), stopButton: r(".stop-button"), stopAlignedRight: Math.abs(r(".stop-button").right - r(".work-foot").right) <= 1 };
+  const frame = r(".working-frame"), stop = r(".stop-button"), log = document.querySelector(".work-log");
+  const logLines = log ? [...log.children].filter((el) => getComputedStyle(el).display !== "none").map((el) => { const b = el.getBoundingClientRect(); return { text: el.textContent, h: Math.round(b.height), w: Math.round(b.width), flexShrink: getComputedStyle(el).flexShrink, lineHeight: getComputedStyle(el).lineHeight, fontSize: getComputedStyle(log).fontSize }; }) : [];
+  return { viewportWidth: innerWidth, headerActions: actions, headerButtons: buttons, actionsAtRight: actions.right === innerWidth && buttons.every((b) => b.x >= actions.x), frame, workFoot: r(".work-foot"), stopButton: stop, stopRightGap: frame.right - stop.right, stopBottomGap: frame.bottom - stop.bottom, logBox: log ? { height: Math.round(log.getBoundingClientRect().height), overflow: getComputedStyle(log).overflowY, lineCount: logLines.length } : null, logLines };
 });
 await mobile.screenshot({ path: path.join(out, "studio-mobile.png") });
 await mobile.locator(".top-action[aria-label='Open parameters']").click();
 await mobile.waitForTimeout(350);
 report.mobileParams = await mobile.locator(".inspector.open").count();
 await mobile.screenshot({ path: path.join(out, "parameters-mobile.png") });
+await mobile.locator(".inspector .seed-action button").scrollIntoViewIfNeeded();
+await mobile.waitForTimeout(200);
+report.mobileSampling = await mobile.evaluate(() => {
+  const b = (sel) => { const r = document.querySelector(sel)?.getBoundingClientRect(); return r ? { y: Math.round(r.y), bottom: Math.round(r.bottom), h: Math.round(r.height), w: Math.round(r.width) } : null; };
+  const sampler = b('.inspector .custom-select-trigger[aria-label="Sampler"]'), seed = b(".inspector .seed-action button");
+  return { sampler, newSeed: seed, sameHeight: sampler?.h === seed?.h, sameBaseline: sampler && seed ? Math.abs(sampler.bottom - seed.bottom) <= 1 : false };
+});
+await mobile.screenshot({ path: path.join(out, "sampling-mobile.png") });
 await mobile.locator(".inspector-close").click();
 await mobile.locator(".mobile-menu").click();
 await mobile.waitForTimeout(350);

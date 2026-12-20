@@ -268,6 +268,8 @@ export class DemoEngine {
       job.progress.phase = "sampling";
       job.log.push("ready · Spark fidelity · top-k 20%");
     }
+    const runMode = modeById.get(job.mode);
+    const isVideo = runMode?.output === "video";
     if (job.progress.phase === "sampling") {
       // 2.2 seconds per demo step makes the live state easy to inspect without waiting.
       if (this.tick % 2 === 0) {
@@ -278,32 +280,37 @@ export class DemoEngine {
         job.log.push(`step ${step}/${total} · ${(800 + ((this.tick * 37) % 110)).toFixed(1)} ms/block equivalent · Spark active`);
         if (step >= total) {
           job.progress.phase = "decoding";
-          job.progress.label = job.settings.output === "image" ? "Decoding pixels" : "Decoding video + audio";
+          job.progress.label = isVideo ? "Decoding video + audio" : job.mode === "upscale" ? "Restoring pixels" : "Decoding pixels";
           job.progress.percent = 90;
-          job.log.push("decode video_vae · decoding latents");
+          job.log.push(isVideo ? "decode video_vae · decoding latents" : "decode pixels · decoding latents");
         }
         this.broadcast({ type: "jobs", jobs: this.jobs });
       }
       return;
     }
     if (job.progress.phase === "decoding") {
-      job.progress.percent = Math.min(99, 90 + Math.floor((job.elapsedMs % 5000) / 1000));
+      job.progress.percent = Math.min(96, 90 + Math.floor((job.elapsedMs % 5000) / 1000));
       if (this.tick % 3 === 0) {
-        const mode = modeById.get(job.mode);
-        const bucket = POSTERS[mode?.output === "image" ? "image" : "video"];
-        const poster = bucket[this.logoCounter++ % bucket.length];
-        const ext = mode?.output === "image" ? "png" : "mp4";
-        job.status = "completed";
-        job.endedAt = Date.now();
-        job.elapsedMs = job.endedAt - job.startedAt;
-        job.progress = { phase: "done", step: total, total, percent: 100, label: "Render complete" };
-        job.output = { name: `${job.mode}-preview.${ext}`, url: poster, kind: mode?.output === "image" ? "image" : "video", demo: true };
-        const dit = Math.round(job.elapsedMs * 0.82 / 100) / 10;
-        job.metrics = { totalSeconds: Math.round(job.elapsedMs) / 1000 + 12.4, ditSeconds: dit, peakVramGiB: 13.06, peakRamGiB: job.settings.ramBudget >= 9 ? 10.48 : 9.4 };
-        job.log.push("[tela:perf · fixture] peak_vram=13.06GiB", `render complete · ${job.output.name}`);
-        this.runningId = null;
+        job.progress = { phase: "finalizing", step: total, total, percent: 98, label: isVideo ? "Finalising container" : job.mode === "upscale" ? "Finalising output" : "Finalising image", indeterminate: false };
+        job.log.push("[tela:perf · fixture] peak_vram=13.06GiB");
         this.broadcast({ type: "jobs", jobs: this.jobs });
       }
+      return;
+    }
+    if (job.progress.phase === "finalizing") {
+      const bucket = POSTERS[runMode?.output === "image" ? "image" : "video"];
+      const poster = bucket[this.logoCounter++ % bucket.length];
+      const ext = runMode?.output === "image" ? "png" : "mp4";
+      job.status = "completed";
+      job.endedAt = Date.now();
+      job.elapsedMs = job.endedAt - job.startedAt;
+      job.progress = { phase: "done", step: total, total, percent: 100, label: "Render complete", indeterminate: false };
+      job.output = { name: `${job.mode}-preview.${ext}`, url: poster, kind: runMode?.output === "image" ? "image" : "video", demo: true };
+      const dit = Math.round(job.elapsedMs * 0.82 / 100) / 10;
+      job.metrics = { totalSeconds: Math.round(job.elapsedMs) / 1000 + 12.4, ditSeconds: dit, peakVramGiB: 13.06, peakRamGiB: job.settings.ramBudget >= 9 ? 10.48 : 9.4 };
+      job.log.push(`render complete · ${job.output.name}`);
+      this.runningId = null;
+      this.broadcast({ type: "jobs", jobs: this.jobs });
     }
   }
 

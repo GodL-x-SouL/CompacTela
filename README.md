@@ -17,13 +17,17 @@ CompacTela wraps Tela in a focused creative workspace: a warm sepia-dark palette
 - **Shorter header, calmer surfaces.** Top bar reduced to **56 px** on desktop and **52 px** on phones. The empty stage has no film-perforation boxes, orbit rings, crosshair lines, corner brackets or coral initial tiles — only a restrained warm field, a faint wordmark watermark and typography.
 - **Clearer sessions boundary.** The Sessions panel now ends in a real one-pixel divider before Engine Telemetry.
 - **Mobile / portrait overhaul.** Phone and tablet layouts have a compact icon-first top bar with Connect, Logs and Params flush right, horizontally scrollable mode rail, full-width composer action, touch-sized controls, two-column references, right-anchored Stop control on running cards, and full-height themed parameter, library, log and navigation drawers. The Tela library trigger in the reference tray sits on its own left-aligned row with breathing room below the heading. Verified at 390 × 844 without horizontal scrolling.
-- **Distraction-free chrome and real favicon.** Scrollbars are visually hidden on every scroll container while wheel/trackpad/touch scrolling still works. A custom squared cream-`C` + coral-tile favicon ships as SVG, multi-resolution ICO and Apple touch icon; browser tabs no longer use the default globe.
+- **Distraction-free chrome and real favicon.** Scrollbars are visually hidden on every scroll container while wheel/trackpad/touch scrolling still works. The favicon is the supplied `compact.svg` mark exactly: warm `#14110f` tile with the `#3d332c` frame, cream block `C` and `#f47153` signal square. SVG, multi-resolution ICO and Apple touch icon are included.
+- **Complete render lifecycle.** The real subprocess runner now sets the authoritative `completed` / `failed` / `cancelled` status when Tela exits. Elapsed time freezes, Run State leaves COMPUTING, completed Sessions swap their animated equalizer for a check, the Library counter includes each finished artifact, and the Studio renders the actual PNG or plays the finished MP4. Saved jobs stuck as `running` by earlier builds are recovered as completed at startup when their artifact exists.
+- **Honest phase progress.** Windowed H3 sampling reports each sequential step across all windows, then joint MultiDiffusion polish, decode and finalisation at 98% before the completed 100% state. Progress never decreases when window 2 starts. Models that do not emit per-step stdout keep an indeterminate sampling indicator instead of fake percentages. Verbose engine diagnostics are condensed into readable live-output lines; the full raw stdout remains in Logs.
 
 | Refined mobile studio | Tela media library |
 |---|---|
 | ![Running studio](docs/preview-mobile.png) | ![Tela media library](docs/preview-library-picker.png) |
 
 ![Aligned precision and runtime menu](docs/preview-precision-menu.png)
+
+![Portrait sampling controls in Parameters](docs/preview-sampling-mobile.png)
 
 > All UI screenshots in this repository were captured from the running app. The raw Seppia/Tela inspiration captures used during design remain local and are not committed.
 
@@ -206,7 +210,7 @@ Tela is spawned without a shell from an argv array, so metacharacters in prompts
 
 ```bash
 npm run build          # strict TypeScript + production Vite bundle
-npm test               # 11/11 command-builder tests
+npm test               # 14/14 command-builder + progress-lifecycle tests
 node scripts/ui-smoke.mjs   # requires demo server + system Chrome
 ```
 
@@ -219,10 +223,14 @@ The final automated browser pass at 1920×1080 and 390×844 confirmed:
 - Empty stage film perforations, orbit rings, crosshairs and corner brackets all compute to `display:none`.
 - Header 56 px desktop / 52 px phone; sessions have a 1 px bottom rule.
 - Display and heading fonts resolve to Manrope / Manrope Variable (no Instrument Serif); the tagline hint is upright (`font-style: normal`). Technical HUD/mono labels intentionally use JetBrains Mono.
+- Portrait live output shows exactly two non-overlapping lines (`12 px` boxes, `flex-shrink: 0`) inside a readable bordered terminal; Sampler and New seed are both 39 px tall on the same baseline; Stop is 4 px from the frame’s right and bottom edges.
+- Favicon bytes match the supplied `compact.svg`; the ICO is generated from the same geometry.
 - Mobile Studio, Parameters drawer, sidebar, Library and Recipes all have `scrollWidth === 390`; no horizontal overflow.
 - **0 browser console errors**.
 
 Real non-demo backend was also tested separately: offline health, empty catalog and explicit 503 rejection work; with injected temporary folders `/api/library` listed existing PNG/JPG, served them over HTTP 200 and rejected `../` traversal with 403.
+
+The non-demo job runner was exercised end-to-end with a local fake Tela executable that emits the real v0.5.25 windowed log format and writes genuine PNG/MP4 samples. Three queued jobs produced: monotonic progress through `Loading weights → Weights loaded · sampling → step 1..6 across windows 1/2 and 2/2 → Joint polish → Decoding → Finalising at 98% → Render complete at 100%`; final status `completed`; stable `elapsedMs` after exit; `activeJobId: null`; browser `<video>` readyState 4 with duration 5.167 s for MP4; decoded PNG natural dimensions 1920×1080; `Library 03`; zero equalizers on completed sessions. Legacy persisted `running + done` records were also recovered to `completed`, while interrupted queued records became `failed`.
 
 ## Notes and limitations
 

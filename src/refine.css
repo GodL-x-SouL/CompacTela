@@ -311,3 +311,23 @@ html, body, *, *::before, *::after {
   .composer-panel .field-heading > small { grid-column: 2; min-width: 0; flex: none; }
   .composer-panel .field-heading .library-inline { grid-column: 1 / -1; justify-self: start; margin: 1px 0 0; flex: none; min-height: 31px; padding: 6px 9px; }
 }
+
+/* Review pass 4 — readable live output and exact portrait spacing. */
+.work-log div { flex: 0 0 auto; }
+.work-log div:nth-last-child(n + 4) { display: none; }
+
+@media (max-width: 820px) {
+  /* A compact two-line terminal: no squeezed/overlapping glyphs. */
+  .working-frame .work-log { height: 40px; padding: 4px 7px; gap: 1px; justify-content: center; border: 1px solid #2a221d; background: #0b0908; font-size: 8px; line-height: 1.55; color: #958575; mask-image: none; }
+  .working-frame .work-log div:nth-last-child(n + 3) { display: none; }
+  .working-frame .work-log div span:first-child { color: var(--accent); }
+  .working-frame .work-log div.latest { color: #e2d1bf; }
+  .working-frame .work-log .log-empty { display: flex; color: #b3a291; font-size: 8.5px; }
+
+  /* Sampler and New seed share one baseline and identical control height. */
+  .inspector .inline-fields .seed-action button { height: 39px; min-height: 39px; }
+
+  /* Four CSS pixels to the frame on BOTH the bottom and right of Stop. */
+  .working-frame .work-foot { margin: 0 3px 0 18px; }
+  .working-frame .stop-button { margin-left: auto; }
+}
