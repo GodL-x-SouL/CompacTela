@@ -1,18 +1,21 @@
 import { Icon } from "./Icon";
 import { formatBytes, formatClock, maskPrompt, precisionLabel, timeAgo } from "../lib/format";
-import type { Health, Job, Telemetry, ViewName } from "../types";
+import type { Health, Job, Telemetry, ViewName, WarmStatus } from "../types";
 
 interface Props {
   view: ViewName;
   jobs: Job[];
   telemetry: Telemetry | null;
   health: Health | null;
+  warm: WarmStatus | null;
   history: Telemetry[];
   activeJobId: string | null;
   onView: (view: ViewName) => void;
   onNew: () => void;
   onSelectJob: (job: Job) => void;
   onOpenConnect: () => void;
+  onParkWarm: () => void;
+  onStopWarm: () => void;
 }
 
 function statusLabel(job: Job) {
@@ -30,7 +33,26 @@ function utilPath(history: Telemetry[]) {
   return { line, area: `${line} L128,48 L0,48 Z`, points };
 }
 
-export function Sidebar({ view, jobs, telemetry, history, health, activeJobId, onView, onNew, onSelectJob, onOpenConnect }: Props) {
+function warmPresentation(w: WarmStatus | null) {
+  if (!w) return { label: "…", detail: "Checking warm-engine status", te: "", dit: "" };
+  if (!w.enabled || w.status === "disabled") return { label: "OFF", detail: "Warm mode is disabled. Ideogram jobs use the one-shot CLI path.", te: "", dit: "" };
+  if (w.preview) return { label: "PREVIEW", detail: "Fixture status. In real mode Tela serve keeps the Ideogram engine alive between renders.", te: "", dit: "" };
+  const ms = w.lastRenderMs != null ? `${(w.lastRenderMs / 1000).toFixed(1)} s` : "—";
+  const residency = w.residency;
+  const te = w.status === "parked" ? "parked" : residency?.auxResident ? `retained · ${residency.auxTier || "host"}` : (residency?.auxEvictions || w.textEvictions) ? "released after encode" : "Tela-managed · parkable";
+  const dit = w.status === "parked" ? "parked to host" : w.status === "rendering" ? "warm · active" : "warm in process";
+  switch (w.status) {
+    case "starting": return { label: "LOADING", detail: `Starting Tela serve · ${w.model || "Ideogram 4.6"}`, te: "Tela planner", dit: "loading" };
+    case "rendering": return { label: "RUNNING", detail: `Warm render #${w.renderCount + 1} · same loaded process`, te, dit };
+    case "parked": return { label: "PARKED", detail: "VRAM reclaimed on demand · process stays alive for restore", te, dit };
+    case "ready": return { label: "READY", detail: `DiT stays loaded · ${w.renderCount} warm render${w.renderCount === 1 ? "" : "s"} · last ${ms}`, te, dit };
+    case "stopping": return { label: "STOPPING", detail: "Closing the persistent Tela process", te: "", dit: "" };
+    case "error": return { label: "ERROR", detail: w.error || "Warm engine reported an error", te: "", dit: "" };
+    default: return { label: "STANDBY", detail: "Starts on the next Ideogram render. DiT then stays loaded between runs.", te: "", dit: "" };
+  }
+}
+
+export function Sidebar({ view, jobs, telemetry, history, health, warm, activeJobId, onView, onNew, onSelectJob, onOpenConnect, onParkWarm, onStopWarm }: Props) {
   const active = jobs.some((job) => job.status === "running");
   const gpu = telemetry?.gpu;
   const host = telemetry?.host;
@@ -38,6 +60,7 @@ export function Sidebar({ view, jobs, telemetry, history, health, activeJobId, o
   const hostPct = host?.totalGiB ? Math.min(100, (host.usedGiB / host.totalGiB) * 100) : 0;
   const engineState = !health?.connected ? "offline" : active ? "generating" : "ready";
   const graph = utilPath(history.length ? history : telemetry?.gpu ? [telemetry] : []);
+  const warmInfo = warmPresentation(warm);
 
   return (
     <aside className="sidebar">
@@ -113,6 +136,16 @@ export function Sidebar({ view, jobs, telemetry, history, health, activeJobId, o
           <div className={`engine-badge ${health?.connected ? "on" : ""}`}><Icon name="Cpu" size={14} /></div>
           <div><b>{health?.engineLabel || (health?.connected ? "TELA READY" : "ENGINE OFFLINE")}</b><span>{gpu?.name ? `${gpu.name}${gpu.architecture ? ` · ${gpu.architecture}` : ""}` : health?.connected ? "No NVIDIA telemetry on this host" : "Click Connect to locate Tela"}</span></div>
           <button type="button" onClick={onOpenConnect} aria-label="Open engine connection"><Icon name="ChevronRight" size={15} /></button>
+        </div>
+        <div className={`warm-panel warm-${warm?.status || "off"}`} aria-label="Warm Tela engine">
+          <div className="warm-head"><span className="warm-dot" /><b>WARM GPU</b><em>{warmInfo.label}</em>{warm?.active && warm.vramFreeMb != null && <small>{Math.round(warm.vramFreeMb / 1024)}G free</small>}</div>
+          <p title={warmInfo.detail}>{warmInfo.detail}</p>
+          {warm?.active && warmInfo.dit && <div className="warm-memory"><span>DiT <b>{warmInfo.dit}</b></span><i>·</i><span>TE <b>{warmInfo.te}</b></span></div>}
+          {warm && warm.enabled && !warm.preview && <div className="warm-actions">
+            <button type="button" onClick={onParkWarm} disabled={warm.status !== "ready"} title="Park VRAM on demand; the warm process and restoreable weights stay alive"><Icon name="Eraser" size={11} /> Park VRAM</button>
+            <button type="button" onClick={onStopWarm} disabled={!warm.active || warm.busy} title="Release the persistent GPU process"><Icon name="SquareStop" size={10} /> Stop warm</button>
+          </div>}
+          {warm?.error && <div className="warm-error">{warm.error}</div>}
         </div>
         {telemetry?.demo && <div className="fixture-note">PREVIEW FIXTURE · LIVE VALUES ARE SAMPLE DATA</div>}
         <div className="hud-foot"><span>{jobs.some(j => j.status === "completed") ? `${jobs.filter(j => j.status === "completed").length} renders in library` : "awaiting first render"}</span><span>v0.1</span></div>

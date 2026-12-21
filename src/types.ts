@@ -123,7 +123,49 @@ export interface Job {
   command?: string[];
   modelPath?: string;
   refs?: Asset[];
+  warm?: boolean;
+  warmCapable?: boolean;
   resourceSnapshot?: Record<string, number>;
+}
+
+export interface WarmResidency {
+  hasAuxStages: boolean;
+  auxResident: boolean;
+  auxTier: string;
+  hostResidentBytes: number;
+  spillBytes: number;
+  auxEvictions: number;
+  heapParks: number;
+  degradedReason: string;
+}
+
+export interface WarmStatus {
+  enabled: boolean;
+  supported: boolean;
+  preview?: boolean;
+  status: "disabled" | "off" | "starting" | "ready" | "rendering" | "parked" | "stopping" | "error" | "preview";
+  active: boolean;
+  busy: boolean;
+  activeJobId?: string | null;
+  lastJobId?: string | null;
+  model: string | null;
+  checkpoint?: string | null;
+  lora: string | null;
+  oneShot: boolean;
+  pid?: number | null;
+  port?: number | null;
+  startedAt?: number | null;
+  readyMs?: number | null;
+  lastRenderMs?: number | null;
+  lastUsedAt?: number | null;
+  renderCount: number;
+  serverRenders?: number | null;
+  gpu?: string | null;
+  vramFreeMb?: number | null;
+  vramTotalMb?: number | null;
+  residency?: WarmResidency | null;
+  textEvictions?: number;
+  error?: string | null;
 }
 
 export interface Health {

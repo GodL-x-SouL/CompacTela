@@ -1,29 +1,31 @@
 import { useEffect, useState } from "react";
 import { api } from "../lib/api";
 import { formatBytes, formatClock, timeAgo } from "../lib/format";
-import type { Catalog, Health, Job } from "../types";
+import type { Catalog, Health, Job, WarmStatus } from "../types";
 import { Icon } from "./Icon";
 
 interface ConnectProps {
   open: boolean;
   health: Health | null;
   catalog: Catalog | null;
+  warm: WarmStatus | null;
   onClose: () => void;
-  onSaved: (health: Health, catalog: Catalog) => void;
+  onSaved: (health: Health, catalog: Catalog, warm?: WarmStatus) => void;
 }
 
-export function ConnectModal({ open, health, catalog, onClose, onSaved }: ConnectProps) {
+export function ConnectModal({ open, health, catalog, warm, onClose, onSaved }: ConnectProps) {
   const [bin, setBin] = useState("tela");
   const [root, setRoot] = useState("");
   const [inputDir, setInputDir] = useState("");
   const [output, setOutput] = useState("");
   const [spill, setSpill] = useState("");
+  const [warmMode, setWarmMode] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   useEffect(() => {
     if (!open || !health) return;
-    setBin(health.binary || "tela"); setRoot(health.modelRoot || ""); setInputDir(health.inputDir || ""); setOutput(health.outputDir || ""); setSpill(health.spillDir || ""); setError("");
-  }, [open, health]);
+    setBin(health.binary || "tela"); setRoot(health.modelRoot || ""); setInputDir(health.inputDir || ""); setOutput(health.outputDir || ""); setSpill(health.spillDir || ""); setWarmMode(warm?.enabled !== false); setError("");
+  }, [open, health, warm]);
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
@@ -33,8 +35,8 @@ export function ConnectModal({ open, health, catalog, onClose, onSaved }: Connec
   async function save() {
     setSaving(true); setError("");
     try {
-      const result = await api.saveConfig({ telaBin: bin, modelRoot: root, inputDir, outputDir: output, spillDir: spill });
-      onSaved(result.health, result.catalog);
+      const result = await api.saveConfig({ telaBin: bin, modelRoot: root, inputDir, outputDir: output, spillDir: spill, warmMode });
+      onSaved(result.health, result.catalog, result.warm);
       onClose();
     } catch (e) { setError(e instanceof Error ? e.message : "Could not update connection."); }
     finally { setSaving(false); }
@@ -45,7 +47,7 @@ export function ConnectModal({ open, health, catalog, onClose, onSaved }: Connec
         <div className="modal-top"><div><span className="eyebrow"><span /> LOCAL BRIDGE</span><h2>Connect Tela</h2></div><button className="icon-button" onClick={onClose} type="button" aria-label="Close connection dialog"><Icon name="X" size={17} /></button></div>
         <div className={`connection-card ${health?.connected ? "connected" : ""}`}>
           <div className="connection-glyph"><Icon name="Cpu" size={25} strokeWidth={1.35} /></div>
-          <div><span className="eyebrow">{health?.connected ? "ENGINE REACHABLE" : "ENGINE NOT FOUND"}</span><h3>{health?.demo ? "Preview fixture active" : health?.connected ? "Tela is ready on this machine" : "Point CompacTela at the Tela executable"}</h3><p>{health?.demo ? "The interface is running with sample records, telemetry and simulated progress. No GPU work or real inference is happening in preview mode." : health?.connected ? `${health.version}. Jobs run as local Tela CLI processes, one GPU render at a time.` : health?.detail || "Tela CLI was not found on PATH."}</p></div>
+          <div><span className="eyebrow">{health?.connected ? "ENGINE REACHABLE" : "ENGINE NOT FOUND"}</span><h3>{health?.demo ? "Preview fixture active" : health?.connected ? "Tela is ready on this machine" : "Point CompacTela at the Tela executable"}</h3><p>{health?.demo ? "The interface is running with sample records, telemetry and simulated progress. No GPU work or real inference is happening in preview mode." : health?.connected ? `${health.version}. Ideogram 4.6 uses a persistent warm Tela server; other modes run through local Tela CLI processes. One GPU render at a time.` : health?.detail || "Tela CLI was not found on PATH."}</p></div>
         </div>
         {health?.demo ? (
           <div className="demo-explainer"><span>WHY AM I SEEING SAMPLE DATA?</span><p>You launched <code>npm run preview:demo</code>. Restart with <code>npm start</code> after installing the Tela binary to use real models, uploads and renders. The preview fixture never calls an engine and cannot generate real media.</p></div>
@@ -56,6 +58,9 @@ export function ConnectModal({ open, health, catalog, onClose, onSaved }: Connec
               <label className="field"><span className="field-label">MODEL ROOT <small>TELA_MODELS · diffusion_models, text_encoders, vae, loras</small></span><input value={root} onChange={(e) => setRoot(e.target.value)} placeholder="~/.tela/models" spellCheck={false} /></label>
               <label className="field"><span className="field-label">INPUT MEDIA LIBRARY <small>Existing stills/clips to reuse · e.g. /content/tela/input</small></span><input value={inputDir} onChange={(e) => setInputDir(e.target.value)} placeholder="/content/tela/input" spellCheck={false} /></label>
               <div className="inline-fields two"><label className="field"><span className="field-label">OUTPUT LIBRARY <small>finished frames · also selectable in Studio</small></span><input value={output} onChange={(e) => setOutput(e.target.value)} spellCheck={false} /></label><label className="field"><span className="field-label">SPILL DIRECTORY <small>local NVMe</small></span><input value={spill} onChange={(e) => setSpill(e.target.value)} spellCheck={false} /></label></div>
+              <div className="warm-setting">
+                <button type="button" role="switch" aria-checked={warmMode} aria-label="Warm GPU for Ideogram 4.6" className={`toggle-row ${warmMode ? "on" : ""}`} onClick={() => setWarmMode((value) => !value)}><span className="toggle-box"><i /></span><span><b>Warm GPU for Ideogram 4.6</b><small>Persistent Tela serve with one-shot off. The DiT stays loaded across renders; the text encoder is parkable and streamed or released after each encode by Tela’s memory planner. H3 video, H3 Image and upscalers continue using CLI jobs.</small></span></button>
+              </div>
             </div>
             {error && <div className="inline-error"><Icon name="TriangleAlert" size={14} />{error}</div>}
             <div className="modal-links"><a href="https://github.com/sfumato-ai/tela" target="_blank" rel="noreferrer">Tela repository <Icon name="ArrowUpRight" size={12} /></a><a href="https://github.com/GodL-x-SouL/CompacTela/releases" target="_blank" rel="noreferrer">sm_75 build release <Icon name="ArrowUpRight" size={12} /></a></div>

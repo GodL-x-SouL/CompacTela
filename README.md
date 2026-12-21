@@ -21,6 +21,7 @@ CompacTela wraps Tela in a focused creative workspace: a warm sepia-dark palette
 - **Complete render lifecycle.** The real subprocess runner now sets the authoritative `completed` / `failed` / `cancelled` status when Tela exits. Elapsed time freezes, Run State leaves COMPUTING, completed Sessions swap their animated equalizer for a check, the Library counter includes each finished artifact, and the Studio renders the actual PNG or plays the finished MP4. Saved jobs stuck as `running` by earlier builds are recovered as completed at startup when their artifact exists.
 - **Honest phase progress + realtime Logs clock.** Windowed H3 sampling reports each sequential step across all windows, then joint MultiDiffusion polish, decode and finalisation at 98% before the completed 100% state. Progress never decreases when window 2 starts. Tela v0.5.25 only sends Ideogram stage callbacks to its terminal HUD, so with the HUD disabled CompacTela shows a clearly labelled time-estimated Ideogram path (`Loading weights → Encoding prompt + references · est. → Sampling · step k of N · est. → Decoding pixels · est.`); native decode, timing-summary and completion lines always override it. The Logs drawer ELAPSED clock now ticks live from `startedAt` every 500 ms and freezes at the final persisted duration. Verbose engine diagnostics are condensed into readable live-output lines; the full raw stdout remains in Logs.
 - **Ideogram 4.6 LoRA support.** Tela v0.5.25 supports repeatable `--lora <file[:strength[:fold|branch]]>` on both INT8 and BF16 Ideogram 4.6 checkpoints. Parameters → Model includes an Ideogram-filtered LoRA dropdown, a −5…+5 strength slider (0.05 steps, default +1.00) and Fold-at-load / Runtime-branch placement. Known H3 adapters are excluded from Ideogram and vice versa; generically named CivitAI adapters are inspected from their safetensors metadata/keys or offered as generic.
+- **Warm GPU mode for Ideogram 4.6.** Ideogram text-to-image, edit and inpaint jobs now go through a persistent `tela serve --one-shot off` process instead of spawning a cold CLI process per render. The DiT stays loaded between requests; Tela’s non-one-shot planner keeps the text encoder parkable/streamable and releases its VRAM around DiT work. The engine sidebar shows live warm state, last render time and Tela residency, with **Park VRAM** and **Stop warm** controls.
 
 | Refined mobile studio | Tela media library |
 |---|---|
@@ -33,6 +34,32 @@ CompacTela wraps Tela in a focused creative workspace: a warm sepia-dark palette
 ![Ideogram 4.6 LoRA controls in Parameters](docs/preview-ideogram-lora.png)
 
 > All UI screenshots in this repository were captured from the running app. The raw Seppia/Tela inspiration captures used during design remain local and are not committed.
+
+## Warm GPU mode — Ideogram 4.6
+
+CompacTela keeps one internal Tela HTTP worker alive for repeated Ideogram renders with the same engine profile.
+
+```text
+tela serve --listen 127.0.0.1:<ephemeral>
+  --checkpoint <Ideogram DiT> --one-shot off
+  --lora <adapter:strength:fold|branch>   # when selected
+  --vram-budget <budget>gb --ram-budget <budget>gb
+  --spill-dir <local NVMe> --allow-local-paths
+```
+
+- **Resident DiT:** `--one-shot off` is explicit. One-shot mode destroys model residency before text encoding and after decode; CompacTela does not use it for warm jobs. The persistent process keeps the engine and DiT weights loaded/recoverable across requests. Tela may heap-park the DiT into host memory while the encoder needs VRAM, then restores it from that warm host copy instead of reloading from disk.
+- **Parkable / streaming text encoder:** the Qwen3-VL encoder is not pinned permanently alongside the DiT. Tela’s memory planner uses its non-one-shot cache policy: it may retain encoder weights on host, stream layers from RAM/spill, or release encoder VRAM after each encode. This is the preferred trade on a 15 GB T4 where the ~9 GB INT8 DiT and the INT8 encoder cannot both be fully resident at once. The UI reports `TE retained · tier` or `TE released after encode` directly from Tela’s `/health` residency data.
+- **No process churn:** subsequent compatible requests reuse the same PID/port. The first request/cold process start pays model load; later renders skip the engine startup and report a lower warm render time.
+- **Profile boundaries:** checkpoint, quantization family, adapter path/strength/placement, and VRAM/RAM budgets define the warm profile. Changing any of them stops the old process and starts one with the new profile. Changing prompt, seed, steps, CFG, size or reference images stays on the same process.
+- **Park VRAM / Stop warm:** **Park VRAM** calls Tela `POST /free`, reclaiming VRAM on demand while keeping the process and parked weights alive for restore. **Stop warm** releases the persistent process completely. Closing CompacTela also stops it.
+- **Scope / fallback:** warm mode currently serves Ideogram 4.6 T2I, Edit and Inpaint through `/v1/images/generations` and `/v1/images/edits`. H3 video, H3 Image and upscalers retain their tested CLI runner. Disable **Warm GPU for Ideogram 4.6** in Connect to use the CLI path for every mode.
+- **Demo honesty:** Preview Fixture mode displays a labelled `PREVIEW` warm status only; it never starts Tela. The screenshots below were captured against the real backend using a fake persistent Tela server implementing Tela v0.5.25’s HTTP/residency contract.
+
+| Warm engine ready | VRAM parked |
+|---|---|
+| ![Warm engine ready](docs/preview-warm-ready.png) | ![Warm engine parked](docs/preview-warm-parked.png) |
+
+![Warm engine status on mobile](docs/preview-warm-mobile.png)
 
 ## Capabilities
 
@@ -182,6 +209,7 @@ shared/modes.json           single registry used by both React and Express
 server/
   index.mjs                 API, SSE, uploads, media library scanner, queue, telemetry
   engine.mjs                pure argv builder + validation
+  warm.mjs                  persistent Tela serve supervisor, HTTP image requests, /free
   demo.mjs                  explicit preview fixture only when COMPAC_DEMO=1
 public/showcase/            labelled fixture posters / SVG illustrations
 tests/engine.test.mjs       Node test suite
@@ -213,7 +241,7 @@ Tela is spawned without a shell from an argv array, so metacharacters in prompts
 
 ```bash
 npm run build          # strict TypeScript + production Vite bundle
-npm test               # 20/20 engine, LoRA classification, progress-lifecycle + estimator tests
+npm test               # 26/26 engine, LoRA, progress, estimator + warm-profile/request tests
 node scripts/ui-smoke.mjs   # requires demo server + system Chrome
 ```
 

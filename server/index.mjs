@@ -10,6 +10,7 @@ import { buildRenderCommand, clampNumber, inferPrecision, modeById, modes, snapF
 import { DemoEngine } from "./demo.mjs";
 import { advanceProgress, estimateProgress } from "./progress.mjs";
 import { inspectLoraRoles } from "./lora.mjs";
+import { WarmEngine, warmSupports, warmProfile } from "./warm.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, "..");
@@ -31,7 +32,8 @@ function defaultConfig() {
     modelRoot: process.env.TELA_MODELS || path.join(os.homedir(), ".tela", "models"),
     inputDir: process.env.TELA_INPUT || (colab ? path.join(colabRoot, "input") : path.join(DATA_DIR, "inputs")),
     outputDir: process.env.TELA_OUTPUT || (colab ? path.join(colabRoot, "output") : path.join(DATA_DIR, "outputs")),
-    spillDir: path.join(DATA_DIR, "spill")
+    spillDir: path.join(DATA_DIR, "spill"),
+    warmMode: process.env.COMPAC_WARM !== "0"
   };
 }
 
@@ -187,6 +189,8 @@ function mediaLibrary() {
 // ---------------------------------------------------------------------------
 let jobs = [];
 let activeChild = null;
+let activeWarmJob = null;
+let warm = null;
 let latestTelemetry = null;
 const telemetryHistory = [];
 
@@ -214,6 +218,30 @@ if (!demo) {
     });
     if (migrated) persistJobs();
   }
+}
+
+warm = demo ? null : new WarmEngine(() => config, {
+  dataDir: DATA_DIR,
+  onState: (snapshot) => broadcast({ type: "warm", warm: snapshot }),
+  onLine: (line) => handleWarmLine(line)
+});
+
+function warmSnapshot() {
+  if (demo) return {
+    enabled: true, supported: true, preview: true, status: "preview", active: false, busy: false, oneShot: false,
+    model: "ideogram_4.6_int8_convrot.safetensors", lora: null, gpu: "Tesla T4", vramFreeMb: 0, vramTotalMb: 15360,
+    renderCount: 0, readyMs: null, lastRenderMs: null, residency: null, error: null
+  };
+  return warm.snapshot();
+}
+
+function handleWarmLine(line) {
+  const job = activeWarmJob;
+  if (!job || job.status !== "running") return;
+  job.log.push(line);
+  if (job.log.length > 1800) job.log.splice(0, job.log.length - 1800);
+  advanceProgress(job, line);
+  broadcast({ type: "job-log", id: job.id, lines: job.log.slice(-80), progress: job.progress });
 }
 
 function persistJobs() {
@@ -250,7 +278,8 @@ function makeJob(payload) {
   const title = payload.title || String(payload.prompt || payload.input?.name || mode.label).replace(/<[^>]+>/g, "").replace(/\s+/g, " ").trim().slice(0, 72) || mode.label;
   return {
     id, mode: mode.id, title, prompt: normalized.prompt, status: "queued", createdAt: Date.now(),
-    elapsedMs: 0, settings: s, modelPath: normalized.modelPath, refs: normalized.refs,
+    elapsedMs: 0, settings: s, modelPath: normalized.modelPath, textEncoderPath: normalized.textEncoderPath, refs: normalized.refs,
+    canvas: normalized.canvas, mask: normalized.mask, warmCapable: warmSupports(mode.id),
     output: { name: outputName, path: paths.outputPath, kind: mode.output === "video" || ext === "mp4" ? "video" : "image", url: `/api/outputs/${encodeURIComponent(outputName)}` },
     command, log: [], progress: { phase: "queued", percent: 0, label: "Waiting for the GPU", indeterminate: true }
   };
@@ -292,10 +321,41 @@ function finishJob(job, status, code, signal) {
   broadcast({ type: "jobs", jobs });
 }
 
+function shouldUseWarm(job) {
+  return Boolean(!demo && warm && config.warmMode !== false && warmSupports(job.mode));
+}
+
+function runWarmJob(job) {
+  activeWarmJob = job;
+  job.status = "running";
+  job.startedAt = Date.now();
+  job.progress = { phase: "loading", percent: 2, label: "Loading weights", indeterminate: true };
+  job.log = [
+    `[compac] warm engine · ${job.mode} · persistent Tela serve`,
+    "[compac] one-shot=off · DiT stays loaded · text encoder is Tela-managed (parkable / host-streamed)"
+  ];
+  job.warm = true;
+  broadcast({ type: "jobs", jobs });
+  warm.render(job).then((result) => {
+    if (activeWarmJob !== job) return;
+    job.log.push(`[compac] warm render returned ${result.bytes} bytes in ${(result.elapsedMs / 1000).toFixed(2)}s · process kept alive`);
+    activeWarmJob = null;
+    finishJob(job, "completed", 0, null);
+    pumpQueue();
+  }).catch((error) => {
+    if (activeWarmJob !== job) return;
+    activeWarmJob = null;
+    job.log.push(`[compac] warm render failed: ${error instanceof Error ? error.message : String(error)}`);
+    finishJob(job, job.cancelRequested ? "cancelled" : "failed", -1, null);
+    pumpQueue();
+  });
+}
+
 function pumpQueue() {
-  if (demo || activeChild) return;
+  if (demo || activeChild || activeWarmJob) return;
   const job = [...jobs].reverse().find((j) => j.status === "queued");
   if (!job) return;
+  if (shouldUseWarm(job)) { runWarmJob(job); return; }
   job.status = "running";
   job.startedAt = Date.now();
   job.progress = { phase: "loading", percent: 2, label: "Loading weights", indeterminate: true };
@@ -381,7 +441,7 @@ setInterval(sampleTelemetry, 1000);
 // Ideogram 4.6 has no machine-readable step stream when Tela's preview HUD is
 // off. Advance its clearly labelled estimated phases until native events land.
 setInterval(() => {
-  if (demo || !activeChild) return;
+  if (demo || (!activeChild && !activeWarmJob)) return;
   const running = jobs.find((j) => j.status === "running");
   if (running && estimateProgress(running, Date.now())) broadcast({ type: "jobs", jobs });
 }, 500);
@@ -397,6 +457,18 @@ app.get("/api/health", async (_req, res) => {
   res.json({ ...healthCache, app: "CompacTela", appVersion: "0.1.0", modes: modes.length, activeJobId: demo ? demo.runningId : jobs.find((j) => j.status === "running")?.id || null });
 });
 app.get("/api/models", (_req, res) => res.json(listCatalog()));
+app.get("/api/warm", (_req, res) => res.json(warmSnapshot()));
+app.post("/api/warm/free", async (_req, res) => {
+  if (demo) return res.status(409).json({ error: "Warm VRAM controls are disabled in preview fixture mode." });
+  try { res.json(await warm.free()); }
+  catch (error) { res.status(error.statusCode || 500).json({ error: error.message }); }
+});
+app.post("/api/warm/stop", async (_req, res) => {
+  if (demo) return res.status(409).json({ error: "Warm VRAM controls are disabled in preview fixture mode." });
+  if (warm.busy) return res.status(409).json({ error: "Finish or cancel the active warm render before stopping the engine." });
+  await warm.stop("stopped by user");
+  res.json(warm.snapshot());
+});
 app.get("/api/library", (_req, res) => res.json(mediaLibrary()));
 app.get("/api/library/file", (req, res) => {
   const scope = req.query.scope === "output" ? "output" : req.query.scope === "input" ? "input" : null;
@@ -423,6 +495,7 @@ app.put("/api/config", async (req, res) => {
   for (const key of ["telaBin", "modelRoot", "inputDir", "outputDir", "spillDir"]) {
     if (typeof req.body?.[key] === "string" && req.body[key].trim()) next[key] = req.body[key].trim();
   }
+  if (typeof req.body?.warmMode === "boolean") next.warmMode = req.body.warmMode;
   try {
     next.modelRoot = path.resolve(next.modelRoot);
     next.inputDir = path.resolve(next.inputDir);
@@ -430,10 +503,11 @@ app.put("/api/config", async (req, res) => {
     next.spillDir = path.resolve(next.spillDir);
     fs.mkdirSync(next.outputDir, { recursive: true });
     fs.mkdirSync(next.spillDir, { recursive: true });
+    if (warm?.child && !warm.busy) await warm.stop("configuration changed");
     config = next;
     fs.writeFileSync(CONFIG_PATH, JSON.stringify(config, null, 2));
     await refreshHealth();
-    res.json({ health: healthCache, catalog: listCatalog() });
+    res.json({ health: healthCache, catalog: listCatalog(), warm: warmSnapshot() });
   } catch (error) { res.status(400).json({ error: error.message }); }
 });
 
@@ -456,6 +530,12 @@ app.post("/api/jobs/:id/cancel", async (req, res) => {
   if (!job || !["queued", "running"].includes(job.status)) return res.status(404).json({ error: "Job is no longer active." });
   job.cancelRequested = true;
   if (job.status === "queued") { finishJob(job, "cancelled", null, null); return res.json(job); }
+  if (activeWarmJob?.id === job.id) {
+    activeWarmJob = null;
+    finishJob(job, "cancelled", null, null);
+    warm.stop("render cancelled").finally(() => pumpQueue());
+    return res.json(job);
+  }
   if (process.platform === "win32" && activeChild?.pid) execFile("taskkill", ["/pid", String(activeChild.pid), "/T", "/F"]);
   else { try { activeChild?.kill("SIGTERM"); } catch {} }
   res.json({ ...job, status: "cancelling" });
@@ -521,6 +601,7 @@ const server = app.listen(PORT, HOST, async () => {
 function shutdown() {
   demo?.close();
   if (activeChild && !activeChild.killed) { try { activeChild.kill(); } catch {} }
+  if (warm?.child) { try { warm.stop("shutdown").catch(() => {}); } catch {} }
   server.close(() => process.exit(0));
   setTimeout(() => process.exit(0), 800).unref();
 }

@@ -1,4 +1,4 @@
-import type { Asset, Catalog, Health, Job, MediaLibrary, ModelEntry, Telemetry } from "../types";
+import type { Asset, Catalog, Health, Job, MediaLibrary, ModelEntry, Telemetry, WarmStatus } from "../types";
 
 async function request<T>(url: string, init?: RequestInit): Promise<T> {
   const response = await fetch(url, {
@@ -23,11 +23,14 @@ export const api = {
   library: () => request<MediaLibrary>("/api/library"),
   jobs: () => request<Job[]>("/api/jobs"),
   telemetry: () => request<{ current: Telemetry | null; history: Telemetry[] }>("/api/telemetry"),
+  warm: () => request<WarmStatus>("/api/warm"),
+  parkWarm: () => request<WarmStatus>("/api/warm/free", { method: "POST" }),
+  stopWarm: () => request<WarmStatus>("/api/warm/stop", { method: "POST" }),
   createJob: (payload: Record<string, unknown>) => request<Job>("/api/jobs", { method: "POST", body: JSON.stringify(payload) }),
   cancelJob: (id: string) => request<Job>(`/api/jobs/${encodeURIComponent(id)}/cancel`, { method: "POST" }),
   removeJob: (id: string) => request<void>(`/api/jobs/${encodeURIComponent(id)}`, { method: "DELETE" }),
-  saveConfig: (config: { telaBin: string; modelRoot: string; inputDir: string; outputDir: string; spillDir: string }) =>
-    request<{ health: Health; catalog: Catalog }>("/api/config", { method: "PUT", body: JSON.stringify(config) }),
+  saveConfig: (config: { telaBin: string; modelRoot: string; inputDir: string; outputDir: string; spillDir: string; warmMode: boolean }) =>
+    request<{ health: Health; catalog: Catalog; warm: WarmStatus }>("/api/config", { method: "PUT", body: JSON.stringify(config) }),
   async upload(file: File, onProgress?: (percent: number) => void): Promise<Asset> {
     const form = new FormData();
     form.append("file", file);

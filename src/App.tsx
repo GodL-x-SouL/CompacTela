@@ -12,7 +12,7 @@ import { GalleryModal } from "./components/GalleryModal";
 import { Icon } from "./components/Icon";
 import { api, preferredModel } from "./lib/api";
 import { defaultForm, recipes } from "./data/studio";
-import type { Asset, Catalog, Category, FormState, Health, Job, MediaLibrary, ModeDefinition, Telemetry, Toast, ViewName } from "./types";
+import type { Asset, Catalog, Category, FormState, Health, Job, MediaLibrary, ModeDefinition, Telemetry, Toast, ViewName, WarmStatus } from "./types";
 
 const modes = modeData as ModeDefinition[];
 
@@ -24,6 +24,7 @@ export function App() {
   const [libraryLoading, setLibraryLoading] = useState(false);
   const [jobs, setJobs] = useState<Job[]>([]);
   const [telemetry, setTelemetry] = useState<Telemetry | null>(null);
+  const [warm, setWarm] = useState<WarmStatus | null>(null);
   const [history, setHistory] = useState<Telemetry[]>([]);
   const [view, setView] = useState<ViewName>("studio");
   const [category, setCategory] = useState<Category>("video");
@@ -53,9 +54,9 @@ export function App() {
 
   useEffect(() => {
     let live = true;
-    Promise.all([api.health(), api.catalog(), api.jobs(), api.telemetry(), api.library()]).then(([h, c, j, t, lib]) => {
+    Promise.all([api.health(), api.catalog(), api.jobs(), api.telemetry(), api.library(), api.warm()]).then(([h, c, j, t, lib, w]) => {
       if (!live) return;
-      setHealth(h); setCatalog(c); setJobs(j); setTelemetry(t.current); setHistory(t.history || []); setLibrary(lib);
+      setHealth(h); setCatalog(c); setJobs(j); setTelemetry(t.current); setHistory(t.history || []); setLibrary(lib); setWarm(w);
       setForm((prev) => ({
         ...prev,
         modelPath: prev.modelPath || preferredModel(c.models, mode.modelRole),
@@ -86,6 +87,7 @@ export function App() {
           setTelemetry(data.telemetry);
           setHistory((prev) => [...prev.slice(-59), data.telemetry]);
         } else if (data.type === "health") setHealth(data.health);
+        else if (data.type === "warm") setWarm(data.warm);
         else if (data.type === "hello" && data.telemetry) setTelemetry(data.telemetry);
       } catch { /* ignore malformed event */ }
     };
@@ -207,6 +209,18 @@ export function App() {
     try { const updated = await api.cancelJob(job.id); addOrUpdateJob({ ...job, ...updated }); pushToast("info", "Stopping the render", "Tela is cleaning up its partial output."); }
     catch (error) { pushToast("error", "Could not stop the run", error instanceof Error ? error.message : undefined); }
   }
+  async function parkWarm() {
+    try {
+      const next = await api.parkWarm(); setWarm(next);
+      pushToast("success", "GPU memory parked", "The warm Tela process stays alive. Its next Ideogram render restores the parked DiT from host memory; the text encoder remains demand-loaded.");
+    } catch (error) { pushToast("error", "Could not park warm VRAM", error instanceof Error ? error.message : undefined); }
+  }
+  async function stopWarm() {
+    try {
+      const next = await api.stopWarm(); setWarm(next);
+      pushToast("info", "Warm engine stopped", "Its GPU process was released. A new Ideogram render will start a fresh warm engine.");
+    } catch (error) { pushToast("error", "Could not stop the warm engine", error instanceof Error ? error.message : undefined); }
+  }
   async function deleteJob(job: Job) {
     try { await api.removeJob(job.id); setJobs((prev) => prev.filter((j) => j.id !== job.id)); if (selectedJobId === job.id) setSelectedJobId(null); pushToast("info", "Removed from library"); }
     catch (error) { pushToast("error", "Could not remove this artifact", error instanceof Error ? error.message : undefined); }
@@ -247,7 +261,7 @@ export function App() {
     <div className="app-shell">
       <Topbar health={health} contextLabel={contextLabel} onMenu={() => setSidebarOpen(true)} onConnect={() => setConnectOpen(true)} onLogs={() => openLogs()} onInspector={() => setInspectorOpen((v) => !v)} />
       <div className="app-body">
-        <div className={`sidebar-shell ${sidebarOpen ? "open" : ""}`}><Sidebar view={view} jobs={jobs} telemetry={telemetry} history={history} health={health} activeJobId={selectedJobId} onView={(next) => { setView(next); setSidebarOpen(false); }} onNew={newGeneration} onSelectJob={selectJob} onOpenConnect={() => setConnectOpen(true)} /></div>
+        <div className={`sidebar-shell ${sidebarOpen ? "open" : ""}`}><Sidebar view={view} jobs={jobs} telemetry={telemetry} history={history} health={health} warm={warm} activeJobId={selectedJobId} onView={(next) => { setView(next); setSidebarOpen(false); }} onNew={newGeneration} onSelectJob={selectJob} onOpenConnect={() => setConnectOpen(true)} onParkWarm={parkWarm} onStopWarm={stopWarm} /></div>
         {sidebarOpen && <button type="button" className="drawer-scrim" aria-label="Close navigation" onClick={() => setSidebarOpen(false)} />}
         <main className={`main-content view-${view}`}>
           {view === "studio" && (
@@ -266,7 +280,7 @@ export function App() {
           <Inspector mode={mode} form={form} setForm={setForm} catalog={catalog} health={health} open={inspectorOpen} onClose={() => setInspectorOpen(false)} onReset={() => { const fresh = defaultForm(mode); fresh.vramBudget = form.vramBudget; fresh.ramBudget = form.ramBudget; fresh.memoryPreset = form.memoryPreset; fresh.modelPath = preferredModel(catalog?.models ?? [], mode.modelRole); fresh.textEncoderPath = preferredModel(catalog?.models ?? [], "text"); setForm(fresh); pushToast("info", "Parameters reset", "Memory choices were kept."); }} onRefreshModels={refreshModels} />
         </>}
       </div>
-      <ConnectModal open={connectOpen} health={health} catalog={catalog} onClose={() => setConnectOpen(false)} onSaved={(h, c) => { setHealth(h); setCatalog(c); setForm((prev) => ({ ...prev, modelPath: preferredModel(c.models, mode.modelRole), textEncoderPath: preferredModel(c.models, "text") })); pushToast(h.connected ? "success" : "info", h.connected ? "Tela linked" : "Settings saved — engine still offline", h.connected ? h.version : h.detail); }} />
+      <ConnectModal open={connectOpen} health={health} catalog={catalog} warm={warm} onClose={() => setConnectOpen(false)} onSaved={(h, c, w) => { setHealth(h); setCatalog(c); if (w) setWarm(w); setForm((prev) => ({ ...prev, modelPath: preferredModel(c.models, mode.modelRole), textEncoderPath: preferredModel(c.models, "text") })); pushToast(h.connected ? "success" : "info", h.connected ? "Tela linked" : "Settings saved — engine still offline", h.connected ? h.version : h.detail); }} />
       <GalleryModal open={galleryTarget !== null} target={galleryTarget} library={library} loading={libraryLoading} onClose={() => setGalleryTarget(null)} onRefresh={() => void refreshLibrary()} onPick={pickFromLibrary} />
       <LogDrawer open={logsOpen} job={logJob} now={now} onClose={() => setLogsOpen(false)} />
       <div className="toast-stack" aria-live="polite">{toasts.map((toast) => <div key={toast.id} className={`toast ${toast.tone}`}><span className="toast-icon"><Icon name={toast.tone === "error" ? "TriangleAlert" : toast.tone === "success" ? "Check" : "Info"} size={16} /></span><div><b>{toast.title}</b>{toast.detail && <p>{toast.detail}</p>}</div><button type="button" onClick={() => setToasts((l) => l.filter((t) => t.id !== toast.id))} aria-label="Dismiss notification"><Icon name="X" size={13} /></button></div>)}</div>
