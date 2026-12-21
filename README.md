@@ -19,7 +19,8 @@ CompacTela wraps Tela in a focused creative workspace: a warm sepia-dark palette
 - **Mobile / portrait overhaul.** Phone and tablet layouts have a compact icon-first top bar with Connect, Logs and Params flush right, horizontally scrollable mode rail, full-width composer action, touch-sized controls, two-column references, right-anchored Stop control on running cards, and full-height themed parameter, library, log and navigation drawers. The Tela library trigger in the reference tray sits on its own left-aligned row with breathing room below the heading. Verified at 390 × 844 without horizontal scrolling.
 - **Distraction-free chrome and real favicon.** Scrollbars are visually hidden on every scroll container while wheel/trackpad/touch scrolling still works. The favicon is the supplied `compact.svg` mark exactly: warm `#14110f` tile with the `#3d332c` frame, cream block `C` and `#f47153` signal square. SVG, multi-resolution ICO and Apple touch icon are included.
 - **Complete render lifecycle.** The real subprocess runner now sets the authoritative `completed` / `failed` / `cancelled` status when Tela exits. Elapsed time freezes, Run State leaves COMPUTING, completed Sessions swap their animated equalizer for a check, the Library counter includes each finished artifact, and the Studio renders the actual PNG or plays the finished MP4. Saved jobs stuck as `running` by earlier builds are recovered as completed at startup when their artifact exists.
-- **Honest phase progress.** Windowed H3 sampling reports each sequential step across all windows, then joint MultiDiffusion polish, decode and finalisation at 98% before the completed 100% state. Progress never decreases when window 2 starts. Models that do not emit per-step stdout keep an indeterminate sampling indicator instead of fake percentages. Verbose engine diagnostics are condensed into readable live-output lines; the full raw stdout remains in Logs.
+- **Honest phase progress + realtime Logs clock.** Windowed H3 sampling reports each sequential step across all windows, then joint MultiDiffusion polish, decode and finalisation at 98% before the completed 100% state. Progress never decreases when window 2 starts. Tela v0.5.25 only sends Ideogram stage callbacks to its terminal HUD, so with the HUD disabled CompacTela shows a clearly labelled time-estimated Ideogram path (`Loading weights → Encoding prompt + references · est. → Sampling · step k of N · est. → Decoding pixels · est.`); native decode, timing-summary and completion lines always override it. The Logs drawer ELAPSED clock now ticks live from `startedAt` every 500 ms and freezes at the final persisted duration. Verbose engine diagnostics are condensed into readable live-output lines; the full raw stdout remains in Logs.
+- **Ideogram 4.6 LoRA support.** Tela v0.5.25 supports repeatable `--lora <file[:strength[:fold|branch]]>` on both INT8 and BF16 Ideogram 4.6 checkpoints. Parameters → Model includes an Ideogram-filtered LoRA dropdown, a −5…+5 strength slider (0.05 steps, default +1.00) and Fold-at-load / Runtime-branch placement. Known H3 adapters are excluded from Ideogram and vice versa; generically named CivitAI adapters are inspected from their safetensors metadata/keys or offered as generic.
 
 | Refined mobile studio | Tela media library |
 |---|---|
@@ -28,6 +29,8 @@ CompacTela wraps Tela in a focused creative workspace: a warm sepia-dark palette
 ![Aligned precision and runtime menu](docs/preview-precision-menu.png)
 
 ![Portrait sampling controls in Parameters](docs/preview-sampling-mobile.png)
+
+![Ideogram 4.6 LoRA controls in Parameters](docs/preview-ideogram-lora.png)
 
 > All UI screenshots in this repository were captured from the running app. The raw Seppia/Tela inspiration captures used during design remain local and are not committed.
 
@@ -51,9 +54,9 @@ Video controls: 24 fps H3 cadence, standard durations and valid frame grid, size
 |---|---|---|
 | **H3 Image · Text to Image** | MiniMax-H3-Image | Dedicated image DiT and auto-selected image VAE. |
 | **H3 Image · Edit** | MiniMax-H3-Image | Multi-reference composition/editing, up to four tray slots. |
-| **Ideogram 4.6 · Text to Image** | Ideogram 4.6 dev | Typography-led generation; steps, CFG, seed, negative prompt. |
-| **Ideogram 4.6 · Edit** | Ideogram 4.6 dev | Snapback toggle locks untouched pixels and composition. |
-| **Ideogram 4.6 · Inpaint** | Ideogram 4.6 dev | Canvas + mask picker, invert, feather, denoise strength, negative prompt. |
+| **Ideogram 4.6 · Text to Image** | Ideogram 4.6 dev | Typography-led generation; steps, CFG, seed, LoRA adapter + strength + fold/branch. |
+| **Ideogram 4.6 · Edit** | Ideogram 4.6 dev | Snapback toggle locks untouched pixels and composition; LoRA styles supported. |
+| **Ideogram 4.6 · Inpaint** | Ideogram 4.6 dev | Canvas + mask picker, invert, feather, denoise strength, LoRA styles. |
 
 ### Finishing
 
@@ -210,7 +213,7 @@ Tela is spawned without a shell from an argv array, so metacharacters in prompts
 
 ```bash
 npm run build          # strict TypeScript + production Vite bundle
-npm test               # 14/14 command-builder + progress-lifecycle tests
+npm test               # 20/20 engine, LoRA classification, progress-lifecycle + estimator tests
 node scripts/ui-smoke.mjs   # requires demo server + system Chrome
 ```
 

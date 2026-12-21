@@ -91,6 +91,8 @@ export function Inspector({ mode, form, setForm, catalog, health, open, onClose,
   const checkpoints = models.filter((m) => m.roles.includes(mode.modelRole));
   const encoders = models.filter((m) => m.roles.includes("text"));
   const loras = models.filter((m) => m.roles.includes("lora"));
+  const h3Loras = loras.filter((m) => m.roles.includes("h3_lora") || m.roles.includes("generic_lora") || m.roles.length === 1);
+  const ideogramLoras = loras.filter((m) => m.roles.includes("ideogram_lora") || m.roles.includes("generic_lora") || m.roles.length === 1);
   const selectedModel = checkpoints.find((m) => m.path === form.modelPath);
   const sizes = sizePresets[isVideo ? "video" : "image"];
   const chosenPreset = memoryPresets.find((p) => p.id === form.memoryPreset);
@@ -103,7 +105,11 @@ export function Inspector({ mode, form, setForm, catalog, health, open, onClose,
   ];
   const loraOptions: SelectOption[] = [
     { value: "none", label: "None · baked or base checkpoint", hint: "Recommended for fused checkpoints" },
-    ...loras.map((m) => ({ value: m.path, label: m.name, hint: formatBytes(m.size) }))
+    ...h3Loras.map((m) => ({ value: m.path, label: m.name, hint: formatBytes(m.size) }))
+  ];
+  const ideogramLoraOptions: SelectOption[] = [
+    { value: "none", label: "None · base checkpoint", hint: "No adapter applied" },
+    ...ideogramLoras.map((m) => ({ value: m.path, label: m.name, hint: `${formatBytes(m.size)} · ${m.roles.includes("generic_lora") ? "detected LoRA" : "Ideogram 4.6"}` }))
   ];
 
   function chooseMemory(id: string) {
@@ -139,6 +145,25 @@ export function Inspector({ mode, form, setForm, catalog, health, open, onClose,
               </FieldLabel>}
               {isH3Video && form.loraPath !== "none" && <div className="inline-fields two"><FieldLabel label="Strength"><input type="number" min={-10} max={10} step={0.05} value={form.loraStrength} onChange={(e) => patch({ loraStrength: Number(e.target.value) })} /></FieldLabel><FieldLabel label="Attachment"><SelectMenu ariaLabel="LoRA attachment" value={form.loraMode} options={loraModeOptions} onChange={(value) => patch({ loraMode: value as FormState["loraMode"] })} /></FieldLabel></div>}
               {isH3Image && <FieldLabel label="Image VAE"><SelectMenu ariaLabel="Image VAE" value={form.imageVaePath} options={[{ value: "", label: "Auto · Tela picks image VAE" }]} onChange={(imageVaePath) => patch({ imageVaePath })} /></FieldLabel>}
+            </>}
+            {isIdeogram && <>
+              <FieldLabel label="LoRA adapter" hint="Optional · Ideogram 4.6">
+                <SelectMenu ariaLabel="Ideogram LoRA adapter" value={form.loraPath} options={ideogramLoraOptions} onChange={(loraPath) => patch({ loraPath })} />
+              </FieldLabel>
+              {form.loraPath !== "none" && <>
+                <div className="range-field lora-strength">
+                  <div><span>LoRA strength</span><b>{form.loraStrength > 0 ? "+" : ""}{form.loraStrength.toFixed(2)}</b></div>
+                  <input type="range" aria-label="Ideogram LoRA strength" min={-5} max={5} step={0.05} value={form.loraStrength} onChange={(e) => patch({ loraStrength: Number(e.target.value) })} />
+                  <small>0.00 mutes the adapter · 1.00 applies its trained strength.</small>
+                </div>
+                <FieldLabel label="LoRA application" hint="Tela v0.5.25">
+                  <div className="segmented lora-placement" role="group" aria-label="Ideogram LoRA application">
+                    <button type="button" className={form.loraMode === "fold" ? "active" : ""} onClick={() => patch({ loraMode: "fold" })}>Fold at load</button>
+                    <button type="button" className={form.loraMode === "branch" ? "active" : ""} onClick={() => patch({ loraMode: "branch" })}>Runtime branch</button>
+                  </div>
+                </FieldLabel>
+                <p className="field-note small">Tela maps Ideogram adapters onto fused QKV, output, FFN and modulation weights. <b>Fold</b> merges them once at load; <b>branch</b> evaluates the adapter each step.</p>
+              </>}
             </>}
           </> : <>
             <FieldLabel label="Restoration engine">

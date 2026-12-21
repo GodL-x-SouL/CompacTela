@@ -268,7 +268,7 @@ export function App() {
       </div>
       <ConnectModal open={connectOpen} health={health} catalog={catalog} onClose={() => setConnectOpen(false)} onSaved={(h, c) => { setHealth(h); setCatalog(c); setForm((prev) => ({ ...prev, modelPath: preferredModel(c.models, mode.modelRole), textEncoderPath: preferredModel(c.models, "text") })); pushToast(h.connected ? "success" : "info", h.connected ? "Tela linked" : "Settings saved — engine still offline", h.connected ? h.version : h.detail); }} />
       <GalleryModal open={galleryTarget !== null} target={galleryTarget} library={library} loading={libraryLoading} onClose={() => setGalleryTarget(null)} onRefresh={() => void refreshLibrary()} onPick={pickFromLibrary} />
-      <LogDrawer open={logsOpen} job={logJob} onClose={() => setLogsOpen(false)} />
+      <LogDrawer open={logsOpen} job={logJob} now={now} onClose={() => setLogsOpen(false)} />
       <div className="toast-stack" aria-live="polite">{toasts.map((toast) => <div key={toast.id} className={`toast ${toast.tone}`}><span className="toast-icon"><Icon name={toast.tone === "error" ? "TriangleAlert" : toast.tone === "success" ? "Check" : "Info"} size={16} /></span><div><b>{toast.title}</b>{toast.detail && <p>{toast.detail}</p>}</div><button type="button" onClick={() => setToasts((l) => l.filter((t) => t.id !== toast.id))} aria-label="Dismiss notification"><Icon name="X" size={13} /></button></div>)}</div>
     </div>
   );

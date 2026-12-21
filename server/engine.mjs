@@ -154,6 +154,11 @@ export function buildRenderCommand(job, paths) {
   if (mode.id === "extend") args.push("--extend", requirePath(job.input?.path, "A source video to continue"));
 
   if (isIdeogram) {
+    if (s.loraPath && s.loraPath !== "none") {
+      const strength = clampNumber(s.loraStrength, 1, -10, 10);
+      const placement = s.loraMode === "branch" ? "branch" : "fold";
+      args.push("--lora", `${s.loraPath}:${strength}:${placement}`);
+    }
     if (mode.id === "ideogram_edit") {
       for (const ref of job.refs ?? []) args.push("--ref", requirePath(ref.path, "Reference path"));
       args.push("--snapback", s.snapback === false ? "off" : "on");

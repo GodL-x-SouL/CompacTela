@@ -86,6 +86,28 @@ test("Ideogram edit maps snapback, inpaint maps canvas/mask modifiers and negati
   assert.equal(flagValue(inpaint, "--denoise"), "0.8");
 });
 
+test("Ideogram 4.6 LoRA maps strength and fold/branch placement for every still mode", () => {
+  for (const mode of ["ideogram_t2i", "ideogram_edit", "ideogram_inpaint"]) {
+    const refs = mode === "ideogram_edit" ? [{ path: "/u/a.png" }] : [];
+    const job = {
+      ...base, mode, modelPath: "/models/ideogram_4.6_int8_convrot.safetensors", refs,
+      canvas: mode === "ideogram_inpaint" ? { path: "/u/photo.png" } : null,
+      mask: mode === "ideogram_inpaint" ? { path: "/u/mask.png" } : null,
+      settings: { ...base.settings, frames: 1, steps: 12, loraPath: "/models/loras/ideogram_editorial_style.safetensors", loraStrength: 0.85, loraMode: "fold" }
+    };
+    let args = buildRenderCommand(job, { ...paths, outputPath: "/tmp/ideogram.png" });
+    assert.equal(flagValue(args, "--lora"), "/models/loras/ideogram_editorial_style.safetensors:0.85:fold");
+    args = buildRenderCommand({ ...job, settings: { ...job.settings, loraStrength: 0.6, loraMode: "branch" } }, { ...paths, outputPath: "/tmp/ideogram.png" });
+    assert.equal(flagValue(args, "--lora"), "/models/loras/ideogram_editorial_style.safetensors:0.6:branch");
+    // Out-of-range values are clamped, default placement is zero-overhead fold.
+    args = buildRenderCommand({ ...job, settings: { ...job.settings, loraStrength: 99, loraMode: undefined } }, { ...paths, outputPath: "/tmp/ideogram.png" });
+    assert.equal(flagValue(args, "--lora"), "/models/loras/ideogram_editorial_style.safetensors:10:fold");
+    // No adapter selected => no --lora flag for Ideogram.
+    args = buildRenderCommand({ ...job, settings: { ...job.settings, loraPath: "none" } }, { ...paths, outputPath: "/tmp/ideogram.png" });
+    assert.equal(args.includes("--lora"), false);
+  }
+});
+
 test("upscale mode uses -i and --upscaler without checkpoint or prompt", () => {
   const args = buildRenderCommand({ mode: "upscale", input: { path: "/u/old.mp4", name: "old.mp4" }, settings: { upscaler: "seedvr2", vramBudget: 12, ramBudget: 8 } }, { ...paths, outputPath: "/tmp/up.mp4" });
   assert.equal(args[0], "render");

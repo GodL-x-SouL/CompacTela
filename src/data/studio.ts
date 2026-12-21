@@ -48,7 +48,7 @@ export function defaultForm(mode: ModeDefinition): FormState {
   const d = mode.defaults;
   return {
     prompt: mode.defaultPrompt,
-    modelPath: "", textEncoderPath: "", imageVaePath: "", loraPath: "none", loraStrength: 1, loraMode: "branch",
+    modelPath: "", textEncoderPath: "", imageVaePath: "", loraPath: "none", loraStrength: 1, loraMode: mode.id.startsWith("ideogram") ? "fold" : "branch",
     width: d.width, height: d.height, frames: d.frames, steps: d.steps, sampler: d.sampler, cfg: d.cfg,
     shiftVideo: d.shiftVideo, shiftAudio: d.shiftAudio, seed: d.seed,
     audioMode: (d.audioMode as FormState["audioMode"]) || "generate",

@@ -14,7 +14,8 @@ const DEMO_MODELS = {
     { id: "h3-image-int4", name: "minimax-h3-image-int4.safetensors", path: "/models/diffusion_models/minimax-h3-image-int4.safetensors", family: "h3_image", precision: "w4a8", size: 11780807000, roles: ["h3_image"], directory: "diffusion_models" },
     { id: "ideo-int8", name: "ideogram_4.6_int8_convrot.safetensors", path: "/models/diffusion_models/ideogram_4.6_int8_convrot.safetensors", family: "ideogram", precision: "int8", size: 9300000000, roles: ["ideogram"], directory: "diffusion_models" },
     { id: "qwen-int4", name: "qwen3vl_32b_minimax_h3_int4.safetensors", path: "/models/text_encoders/qwen3vl_32b_minimax_h3_int4.safetensors", family: "encoder", precision: "w4a8", size: 14725124160, roles: ["text"], directory: "text_encoders" },
-    { id: "pika", name: "pika_h3_flex_ref2va_v1_bf16.safetensors", path: "/models/loras/pika_h3_flex_ref2va_v1_bf16.safetensors", family: "lora", precision: "bf16", size: 1956172304, roles: ["lora"], directory: "loras" }
+    { id: "pika", name: "pika_h3_flex_ref2va_v1_bf16.safetensors", path: "/models/loras/pika_h3_flex_ref2va_v1_bf16.safetensors", family: "lora", precision: "bf16", size: 1956172304, roles: ["lora", "h3_lora"], directory: "loras" },
+    { id: "ideo-lora-editorial", name: "ideogram_4.6_editorial_style_bf16.safetensors", path: "/models/loras/ideogram_4.6_editorial_style_bf16.safetensors", family: "lora", precision: "bf16", size: 241172480, roles: ["lora", "ideogram_lora"], directory: "loras" }
   ]
 };
 

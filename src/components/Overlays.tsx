@@ -71,10 +71,11 @@ export function ConnectModal({ open, health, catalog, onClose, onSaved }: Connec
 interface LogProps {
   open: boolean;
   job: Job | null;
+  now: number;
   onClose: () => void;
 }
 
-export function LogDrawer({ open, job, onClose }: LogProps) {
+export function LogDrawer({ open, job, now, onClose }: LogProps) {
   const [copied, setCopied] = useState(false);
   useEffect(() => {
     if (!open) return;
@@ -83,6 +84,8 @@ export function LogDrawer({ open, job, onClose }: LogProps) {
   }, [open, onClose]);
   useEffect(() => { setCopied(false); }, [job?.id, open]);
   if (!open) return null;
+  const live = job && ["running", "cancelling"].includes(job.status);
+  const elapsed = job ? live && job.startedAt ? Math.max(job.elapsedMs || 0, now - job.startedAt) : job.elapsedMs || 0 : 0;
   const lines = job?.log?.length ? job.log : ["No output captured yet.", "Tela streams its stdout and stderr here while a job is running."];
   const command = job?.command?.length ? job.command.map((p) => /[\s"'|]/.test(p) ? JSON.stringify(p) : p).join(" ") : "Command preview becomes available when a real Tela job is queued.";
   async function copy() {
@@ -92,7 +95,7 @@ export function LogDrawer({ open, job, onClose }: LogProps) {
     <div className="drawer-backdrop" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
       <aside className="log-drawer" role="dialog" aria-modal="true" aria-label="Run logs">
         <div className="terminal-chrome"><div className="window-squares"><i /><i /><i /></div><span>run.log {job ? `— ${job.title}` : "— engine output"}</span><button type="button" onClick={onClose} aria-label="Close logs"><Icon name="X" size={16} /></button></div>
-        <div className="terminal-meta"><div><span>RUN</span><b>{job?.id || "none selected"}</b></div><div><span>STATE</span><b className={job ? `state-${job.status}` : ""}>{job?.status || "no job"}</b></div><div><span>ELAPSED</span><b>{job ? formatClock(job.elapsedMs) : "—"}</b></div><div><span>RECORDED</span><b>{job ? timeAgo(job.createdAt) : "—"}</b></div></div>
+        <div className="terminal-meta"><div><span>RUN</span><b>{job?.id || "none selected"}</b></div><div><span>STATE</span><b className={job ? `state-${job.status}` : ""}>{job?.status || "no job"}</b></div><div><span>ELAPSED</span><b>{job ? formatClock(elapsed) : "—"}</b></div><div><span>RECORDED</span><b>{job ? timeAgo(job.createdAt) : "—"}</b></div></div>
         <div className="command-box"><div className="command-head"><span>$ TELA COMMAND</span><button type="button" onClick={copy}><Icon name={copied ? "Check" : "Copy"} size={12} /> {copied ? "Copied" : "Copy"}</button></div><code>{command}</code></div>
         <div className="terminal-output" aria-live="polite">
           <div className="terminal-prompt"><span>tela</span><i>›</i> {job ? job.mode.replaceAll("_", " ") : "awaiting a run"}</div>

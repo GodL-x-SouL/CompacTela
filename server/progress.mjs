@@ -15,6 +15,7 @@ export function advanceProgress(job, line) {
   let changed = false;
   const set = (next) => {
     job.progress = next;
+    job._progressSource = "native";
     changed = true;
   };
 
@@ -86,4 +87,44 @@ export function advanceProgress(job, line) {
     return changed;
   }
   return changed;
+}
+
+/**
+ * Ideogram 4.6 v0.5.25 emits its real stage callbacks only to the terminal
+ * preview HUD, not to stdout when the HUD is off. With no per-step lines the
+ * UI used to sit on "Loading weights" for the whole render. This estimator
+ * mirrors Tela's documented Ideogram pipeline (encode prompt/refs -> diffusion
+ * steps -> VAE decode) and is explicitly labelled estimated in the UI. The
+ * instant real [tela:perf] / render / decode lines arrive they override it.
+ */
+export function estimateProgress(job, now = Date.now()) {
+  if (!job || job.status !== "running" || !String(job.mode || "").startsWith("ideogram") || job._progressSource === "native") return false;
+  const elapsed = Math.max(0, now - (job.startedAt || now)) / 1000;
+  const steps = Math.max(1, Number(job.settings?.steps) || 12);
+  const megapixels = Math.max(0.25, ((Number(job.settings?.width) || 1024) * (Number(job.settings?.height) || 1024)) / 1_048_576);
+  // Conservative T4 wall-time model: mostly DiT sampling, plus text/ref encode
+  // and Flux.2 decode. It only shapes the visual fallback until native events.
+  const loadSeconds = 1.8;
+  const encodeSeconds = Math.min(16, Math.max(3.5, 3 + megapixels * 2.4));
+  const sampleSeconds = Math.min(180, Math.max(10, steps * (1.25 + megapixels * 1.45)));
+  const decodeSeconds = Math.max(2.8, 1.8 + megapixels * 2.1);
+  let next;
+  if (elapsed < loadSeconds) {
+    next = { phase: "loading", percent: Math.min(7, Math.round(2 + elapsed * 2.8)), label: "Loading weights", indeterminate: true };
+  } else if (elapsed < loadSeconds + encodeSeconds) {
+    const t = (elapsed - loadSeconds) / encodeSeconds;
+    next = { phase: "encoding", percent: Math.round(8 + t * 16), label: "Encoding prompt + references · est.", indeterminate: false };
+  } else if (elapsed < loadSeconds + encodeSeconds + sampleSeconds) {
+    const t = (elapsed - loadSeconds - encodeSeconds) / sampleSeconds;
+    const step = Math.min(steps, Math.floor(t * steps) + 1);
+    next = { phase: "sampling", percent: Math.round(24 + t * 64), step, total: steps, label: `Sampling · step ${step} of ${steps} · est.`, indeterminate: false };
+  } else {
+    const t = Math.min(1, (elapsed - loadSeconds - encodeSeconds - sampleSeconds) / decodeSeconds);
+    next = { phase: "decoding", percent: Math.round(88 + t * 6), step: steps, total: steps, label: "Decoding pixels · est.", indeterminate: t >= 1 };
+  }
+  const previous = job.progress || {};
+  if (previous.phase === next.phase && previous.label === next.label && previous.percent === next.percent && previous.indeterminate === next.indeterminate) return false;
+  job.progress = next;
+  job._progressSource = "estimate";
+  return true;
 }

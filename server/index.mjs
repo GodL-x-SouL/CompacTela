@@ -8,7 +8,8 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { buildRenderCommand, clampNumber, inferPrecision, modeById, modes, snapFramesUp } from "./engine.mjs";
 import { DemoEngine } from "./demo.mjs";
-import { advanceProgress } from "./progress.mjs";
+import { advanceProgress, estimateProgress } from "./progress.mjs";
+import { inspectLoraRoles } from "./lora.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, "..");
@@ -99,7 +100,7 @@ function classifyModel(filePath, root) {
   let family = null;
   let roles = [];
   if (/(^|\/)(vae|vae_approx)(\/|$)/.test(dir) || /(^|[_-])vae([_.-]|$)/.test(name.toLowerCase())) return null;
-  if (dir.includes("lora") || l.includes("pika_h3") || l.includes("realismslider")) { family = "lora"; roles = ["lora"]; }
+  if (dir.includes("lora") || l.includes("pika_h3") || l.includes("realismslider")) { family = "lora"; roles = inspectLoraRoles(filePath); }
   else if (dir.includes("text_encoder") || /qwen3vl|qwen3-vl|text.?encoder/.test(name.toLowerCase())) { family = "encoder"; roles = ["text"]; }
   else if (/relayvsr|seedvr|upscal/.test(l)) { family = "upscaler"; roles = ["upscaler"]; }
   else if (/ideogram/.test(l)) { family = "ideogram"; roles = ["ideogram"]; }
@@ -286,6 +287,7 @@ function finishJob(job, status, code, signal) {
   // viewer and includes the artifact in the Library count.
   job.status = status;
   delete job._samplingHints;
+  delete job._progressSource;
   persistJobs();
   broadcast({ type: "jobs", jobs });
 }
@@ -376,6 +378,13 @@ async function sampleTelemetry() {
   } catch (error) { console.warn("[compac] telemetry:", error.message); }
 }
 setInterval(sampleTelemetry, 1000);
+// Ideogram 4.6 has no machine-readable step stream when Tela's preview HUD is
+// off. Advance its clearly labelled estimated phases until native events land.
+setInterval(() => {
+  if (demo || !activeChild) return;
+  const running = jobs.find((j) => j.status === "running");
+  if (running && estimateProgress(running, Date.now())) broadcast({ type: "jobs", jobs });
+}, 500);
 if (demo) latestTelemetry = demo.sampleTelemetry();
 sampleTelemetry();
 setInterval(() => { for (const res of sseClients) { try { res.write(": heartbeat\n\n"); } catch {} } }, 15000);
