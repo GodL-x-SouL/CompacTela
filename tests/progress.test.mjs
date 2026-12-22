@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { advanceProgress, estimateProgress } from "../server/progress.mjs";
+import * as progressModule from "../server/progress.mjs";
+const { advanceProgress } = progressModule;
 
 const make = (mode = "ref2va", settings = {}) => ({ mode, settings: { steps: 6, audioMode: "generate", ...settings }, progress: { phase: "loading", percent: 2, label: "Loading weights", indeterminate: true } });
 
@@ -77,35 +78,16 @@ test("still modes use image-specific progress wording", () => {
   assert.equal(job.progress.percent, 98);
 });
 
-test("Ideogram Edit estimates its way out of Loading weights instead of stalling for the whole run", () => {
-  const startedAt = 1_000_000;
-  const job = { ...make("ideogram_edit", { steps: 12, width: 1024, height: 1024 }), status: "running", startedAt };
-  const seen = [];
-  for (const offset of [500, 2500, 10000, 20000, 35000, 41000, 45000, 50000]) {
-    const changed = estimateProgress(job, startedAt + offset);
-    if (changed) seen.push({ at: offset / 1000, ...job.progress });
-  }
-  assert.deepEqual(seen.map((p) => p.phase), ["loading", "encoding", "sampling", "sampling", "sampling", "decoding", "decoding"]);
-  assert.equal(seen[0].label, "Loading weights");
-  assert.match(seen[1].label, /Encoding prompt \+ references · est\./);
-  assert.match(seen[2].label, /Sampling · step 2 of 12 · est\./);
-  assert.match(seen[3].label, /Sampling · step 5 of 12 · est\./);
-  assert.match(seen[4].label, /Sampling · step 11 of 12 · est\./);
-  assert.match(seen[5].label, /Decoding pixels · est\./);
-  assert.equal(seen[6].indeterminate, true);
-  const estimates = seen.filter((p) => p.phase !== "loading").map((p) => p.percent);
-  assert.deepEqual(estimates, [...estimates].sort((a, b) => a - b));
-  // Native finalisation always wins and the estimator never overwrites it.
-  assert.equal(advanceProgress(job, "[tela:perf] peak_vram=10.2GiB total=61.4s"), true);
+test("progress is event-driven only: no elapsed-time estimator can invent an Ideogram decode phase", () => {
+  assert.equal("estimateProgress" in progressModule, false);
+  const job = make("ideogram_edit", { steps: 18, width: 2048, height: 1152 });
+  // Silence is not a decoding event. Only a real engine line may advance state.
+  assert.equal(advanceProgress(job, "inpaint mode=canvas size=2048x1152 denoise=0.80"), false);
+  assert.equal(job.progress.phase, "loading");
+  assert.equal(advanceProgress(job, "decode image_vae: flux2-vae"), true);
+  assert.equal(job.progress.label, "Decoding pixels");
+  assert.equal(advanceProgress(job, "[tela:perf] peak_vram=10.2GiB total=418.0s"), true);
   assert.equal(job.progress.phase, "finalizing");
   assert.equal(job.progress.percent, 98);
   assert.equal(job._progressSource, "native");
-  assert.equal(estimateProgress(job, startedAt + 90000), false);
-  assert.equal(job.progress.label, "Finalising image");
-});
-
-test("Ideogram estimator ignores other model families and leaves the real H3 path untouched", () => {
-  const h3 = { ...make("ref2va"), status: "running", startedAt: Date.now() - 10000 };
-  assert.equal(estimateProgress(h3, Date.now()), false);
-  assert.equal(h3.progress.label, "Loading weights");
 });

@@ -8,7 +8,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { buildRenderCommand, clampNumber, inferPrecision, modeById, modes, snapFramesUp } from "./engine.mjs";
 import { DemoEngine } from "./demo.mjs";
-import { advanceProgress, estimateProgress } from "./progress.mjs";
+import { advanceProgress } from "./progress.mjs";
 import { inspectLoraRoles } from "./lora.mjs";
 import { WarmEngine, warmSupports, warmProfile } from "./warm.mjs";
 
@@ -222,7 +222,7 @@ if (!demo) {
 
 warm = demo ? null : new WarmEngine(() => config, {
   dataDir: DATA_DIR,
-  onState: (snapshot) => broadcast({ type: "warm", warm: snapshot }),
+  onState: (snapshot) => handleWarmState(snapshot),
   onLine: (line) => handleWarmLine(line)
 });
 
@@ -242,6 +242,20 @@ function handleWarmLine(line) {
   if (job.log.length > 1800) job.log.splice(0, job.log.length - 1800);
   advanceProgress(job, line);
   broadcast({ type: "job-log", id: job.id, lines: job.log.slice(-80), progress: job.progress });
+}
+
+function handleWarmState(snapshot) {
+  broadcast({ type: "warm", warm: snapshot });
+  const job = activeWarmJob;
+  if (!job || snapshot.status !== "rendering" || snapshot.activeJobId !== job.id) return;
+  // This transition is emitted only after Tela accepted the HTTP render.
+  // v0.5.25 does not publish Ideogram step/VAE percentages on the image API,
+  // so keep the bar indeterminate instead of guessing phase durations.
+  if (job.progress?.phase === "inference") return;
+  job.progress = { phase: "inference", percent: 0, label: "Ideogram inference · Tela running", indeterminate: true };
+  job.log.push("[compac] warm request accepted · elapsed time is live; per-step image telemetry is not exposed by Tela v0.5.25");
+  broadcast({ type: "job-log", id: job.id, lines: job.log.slice(-80), progress: job.progress });
+  broadcast({ type: "jobs", jobs });
 }
 
 function persistJobs() {
@@ -438,13 +452,6 @@ async function sampleTelemetry() {
   } catch (error) { console.warn("[compac] telemetry:", error.message); }
 }
 setInterval(sampleTelemetry, 1000);
-// Ideogram 4.6 has no machine-readable step stream when Tela's preview HUD is
-// off. Advance its clearly labelled estimated phases until native events land.
-setInterval(() => {
-  if (demo || (!activeChild && !activeWarmJob)) return;
-  const running = jobs.find((j) => j.status === "running");
-  if (running && estimateProgress(running, Date.now())) broadcast({ type: "jobs", jobs });
-}, 500);
 if (demo) latestTelemetry = demo.sampleTelemetry();
 sampleTelemetry();
 setInterval(() => { for (const res of sseClients) { try { res.write(": heartbeat\n\n"); } catch {} } }, 15000);
