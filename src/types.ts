@@ -183,6 +183,7 @@ export interface Health {
   appVersion?: string;
   modes?: number;
   activeJobId?: string | null;
+  authEnabled?: boolean;
 }
 
 export interface Telemetry {

@@ -11,6 +11,7 @@ import { DemoEngine } from "./demo.mjs";
 import { advanceProgress } from "./progress.mjs";
 import { inspectLoraRoles } from "./lora.mjs";
 import { WarmEngine, warmSupports, warmProfile } from "./warm.mjs";
+import { AuthGate } from "./auth.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, "..");
@@ -46,6 +47,80 @@ for (const dir of [config.outputDir, config.spillDir]) fs.mkdirSync(dir, { recur
 
 const app = express();
 app.disable("x-powered-by");
+app.set("trust proxy", "loopback");
+
+// Capture verifier material once, then remove it from the environment inherited
+// by Tela/cloudflared or any other child process. Plaintext passwords are never
+// written to config, job history or logs.
+const auth = new AuthGate({
+  verifier: process.env.COMPAC_AUTH_PASSWORD_HASH || "",
+  password: process.env.COMPAC_AUTH_PASSWORD_HASH ? "" : process.env.COMPAC_AUTH_PASSWORD || "",
+  ttlMs: clampNumber(process.env.COMPAC_AUTH_TTL_HOURS, 12, 1, 168) * 60 * 60 * 1000
+});
+delete process.env.COMPAC_AUTH_PASSWORD;
+delete process.env.COMPAC_AUTH_PASSWORD_HASH;
+const AUTH_PAGE_DIR = path.join(ROOT, "public");
+
+function authPageHeaders(res, html = false) {
+  res.setHeader("Cache-Control", "no-store");
+  res.setHeader("X-Content-Type-Options", "nosniff");
+  res.setHeader("Referrer-Policy", "no-referrer");
+  if (html) {
+    res.setHeader("X-Frame-Options", "DENY");
+    res.setHeader("Content-Security-Policy", "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'");
+  }
+}
+
+// The ONLY public application surface is the standalone sign-in page and its
+// two static assets. No React chunk, API payload, SSE stream or media is served
+// before the session check below.
+app.get("/auth", (req, res) => {
+  if (!auth.enabled || auth.authenticated(req)) return res.redirect(302, "/");
+  authPageHeaders(res, true);
+  res.sendFile(path.join(AUTH_PAGE_DIR, "auth.html"), { cacheControl: false });
+});
+app.get("/auth.css", (_req, res) => { authPageHeaders(res); res.type("text/css").sendFile(path.join(AUTH_PAGE_DIR, "auth.css"), { cacheControl: false }); });
+app.get("/auth.js", (_req, res) => { authPageHeaders(res); res.type("application/javascript").sendFile(path.join(AUTH_PAGE_DIR, "auth.js"), { cacheControl: false }); });
+app.get("/favicon.svg", (_req, res) => { authPageHeaders(res); res.type("image/svg+xml").sendFile(path.join(AUTH_PAGE_DIR, "favicon.svg"), { cacheControl: false }); });
+app.get("/api/auth/status", (req, res) => {
+  authPageHeaders(res);
+  res.json({ enabled: auth.enabled, authenticated: auth.enabled ? auth.authenticated(req) : true, ttlHours: Math.round((auth.ttlMs / 3600000) * 100) / 100 });
+});
+app.post("/api/auth/login", express.json({ limit: "8kb" }), (req, res) => {
+  authPageHeaders(res);
+  if (!auth.enabled) return res.json({ ok: true, authEnabled: false });
+  const key = String(req.headers["cf-connecting-ip"] || req.ip || req.socket.remoteAddress || "unknown").slice(0, 160);
+  const retry = auth.retryAfter(key);
+  if (retry > 0) {
+    res.setHeader("Retry-After", String(retry));
+    return res.status(429).json({ error: `Too many attempts. Try again in ${retry} seconds.`, retryAfter: retry });
+  }
+  const password = typeof req.body?.password === "string" ? req.body.password : "";
+  if (!password || !auth.verify(req.body.password, auth.verifier)) {
+    auth.recordFailure(key);
+    return res.status(401).json({ error: "Incorrect password." });
+  }
+  auth.clearFailures(key);
+  const token = auth.issueSession();
+  res.setHeader("Set-Cookie", auth.cookie(req, token));
+  res.json({ ok: true });
+});
+
+app.use((req, res, next) => {
+  if (!auth.enabled) return next();
+  if (auth.authenticated(req)) {
+    res.setHeader("Cache-Control", "private, no-store");
+    res.setHeader("Vary", "Cookie");
+    return next();
+  }
+  // Browser navigations receive only the sign-in document. API/assets/SSE and
+  // direct crawler requests receive an empty 401 without application content.
+  if (req.method === "GET" && !req.path.startsWith("/api/") && String(req.headers.accept || "").includes("text/html")) {
+    return res.redirect(302, "/auth");
+  }
+  return res.status(401).json({ error: "Authentication required." });
+});
+
 app.use(express.json({ limit: "4mb" }));
 
 const sseClients = new Set();
@@ -459,9 +534,15 @@ setInterval(() => { for (const res of sseClients) { try { res.write(": heartbeat
 // ---------------------------------------------------------------------------
 // HTTP API
 // ---------------------------------------------------------------------------
+app.post("/api/auth/logout", (req, res) => {
+  auth.revoke(req);
+  res.setHeader("Set-Cookie", auth.cookie(req, "", 0));
+  authPageHeaders(res);
+  res.status(204).end();
+});
 app.get("/api/health", async (_req, res) => {
   if (!healthCache || !demo) await refreshHealth();
-  res.json({ ...healthCache, app: "CompacTela", appVersion: "0.1.0", modes: modes.length, activeJobId: demo ? demo.runningId : jobs.find((j) => j.status === "running")?.id || null });
+  res.json({ ...healthCache, app: "CompacTela", appVersion: "0.1.0", modes: modes.length, authEnabled: auth.enabled, activeJobId: demo ? demo.runningId : jobs.find((j) => j.status === "running")?.id || null });
 });
 app.get("/api/models", (_req, res) => res.json(listCatalog()));
 app.get("/api/warm", (_req, res) => res.json(warmSnapshot()));

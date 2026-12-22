@@ -221,6 +221,10 @@ export function App() {
       pushToast("info", "Warm engine stopped", "Its GPU process was released. A new Ideogram render will start a fresh warm engine.");
     } catch (error) { pushToast("error", "Could not stop the warm engine", error instanceof Error ? error.message : undefined); }
   }
+  async function lockStudio() {
+    try { await api.logout(); } catch { /* cookie may already be expired */ }
+    window.location.replace("/auth");
+  }
   async function deleteJob(job: Job) {
     try { await api.removeJob(job.id); setJobs((prev) => prev.filter((j) => j.id !== job.id)); if (selectedJobId === job.id) setSelectedJobId(null); pushToast("info", "Removed from library"); }
     catch (error) { pushToast("error", "Could not remove this artifact", error instanceof Error ? error.message : undefined); }
@@ -259,7 +263,7 @@ export function App() {
 
   return (
     <div className="app-shell">
-      <Topbar health={health} contextLabel={contextLabel} onMenu={() => setSidebarOpen(true)} onConnect={() => setConnectOpen(true)} onLogs={() => openLogs()} onInspector={() => setInspectorOpen((v) => !v)} />
+      <Topbar health={health} contextLabel={contextLabel} onMenu={() => setSidebarOpen(true)} onConnect={() => setConnectOpen(true)} onLogs={() => openLogs()} onInspector={() => setInspectorOpen((v) => !v)} authEnabled={health?.authEnabled} onLogout={lockStudio} />
       <div className="app-body">
         <div className={`sidebar-shell ${sidebarOpen ? "open" : ""}`}><Sidebar view={view} jobs={jobs} telemetry={telemetry} history={history} health={health} warm={warm} activeJobId={selectedJobId} onView={(next) => { setView(next); setSidebarOpen(false); }} onNew={newGeneration} onSelectJob={selectJob} onOpenConnect={() => setConnectOpen(true)} onParkWarm={parkWarm} onStopWarm={stopWarm} /></div>
         {sidebarOpen && <button type="button" className="drawer-scrim" aria-label="Close navigation" onClick={() => setSidebarOpen(false)} />}

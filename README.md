@@ -22,6 +22,7 @@ CompacTela wraps Tela in a focused creative workspace: a warm sepia-dark palette
 - **Verified phases only + realtime Logs clock.** Windowed H3 sampling reports each sequential step across all windows, then joint MultiDiffusion polish, decode and finalisation at 98% before the completed 100% state, all from actual engine lines. Tela v0.5.25 sends Ideogram stage callbacks only to its terminal HUD, not to `tela serve`’s synchronous image API. CompacTela therefore shows **`Ideogram inference · Tela running` with an indeterminate bar** while that request is active. It never guesses a decode phase from elapsed time. Real `[tela:perf]` / `render` lines may advance to finalisation at 98%, followed by the actual HTTP completion at 100%. The Logs drawer ELAPSED clock ticks live from `startedAt` every 500 ms and freezes at the final persisted duration. Verbose engine diagnostics are condensed into readable live-output lines; the full raw stdout remains in Logs.
 - **Ideogram 4.6 LoRA support.** Tela v0.5.25 supports repeatable `--lora <file[:strength[:fold|branch]]>` on both INT8 and BF16 Ideogram 4.6 checkpoints. Parameters → Model includes an Ideogram-filtered LoRA dropdown, a −5…+5 strength slider (0.05 steps, default +1.00) and Fold-at-load / Runtime-branch placement. Known H3 adapters are excluded from Ideogram and vice versa; generically named CivitAI adapters are inspected from their safetensors metadata/keys or offered as generic.
 - **Warm GPU mode for Ideogram 4.6.** Ideogram text-to-image, edit and inpaint jobs now go through a persistent `tela serve --one-shot off` process instead of spawning a cold CLI process per render. The DiT stays loaded between requests; Tela’s non-one-shot planner keeps the text encoder parkable/streamable and releases its VRAM around DiT work. The engine sidebar shows live warm state, last render time and Tela residency, with **Park VRAM** and **Stop warm** controls.
+- **Password gate before the app loads.** When `COMPAC_AUTH_PASSWORD_HASH`/`COMPAC_AUTH_PASSWORD` is supplied (the Colab launch cell always supplies a scrypt verifier), only a tiny standalone sign-in page is public. The React bundle, API, SSE, uploads, outputs and model library all return `401` until an HttpOnly session is established. The authenticated top bar includes **Lock** to revoke the session.
 
 | Refined mobile studio | Tela media library |
 |---|---|
@@ -61,6 +62,32 @@ tela serve --listen 127.0.0.1:<ephemeral>
 | ![Warm engine ready](docs/preview-warm-ready.png) | ![Warm engine parked](docs/preview-warm-parked.png) |
 
 ![Warm engine status on mobile](docs/preview-warm-mobile.png)
+
+## Password protection and tunnel exposure
+
+CompacTela’s optional password gate is enforced by the Express backend, before static files or API routes. It is not a client-side overlay.
+
+```text
+Unauthenticated browser → GET / → 302 /auth → minimal HTML/CSS/JS form
+Unauthenticated API/assets/SSE → 401 {"error":"Authentication required."}
+Correct POST /api/auth/login → opaque session cookie → GET / serves React app
+```
+
+![CompacTela password gate](docs/preview-auth-login.png)
+
+- **Only public routes:** `/auth`, `/auth.css`, `/auth.js`, `/favicon.svg`, `/api/auth/status` and `/api/auth/login`. The lock page loads no React chunk and has no application data; strict CSP (`default-src 'none'`), `no-store`, `noindex`, `no-referrer` and frame denial are applied.
+- **Password handling:** the launch cell accepts `webui_password`. If blank it reads Colab Secret `COMPAC_WEBUI_PASSWORD`, otherwise generates a strong random password and displays it in that cell’s output. It hashes the password with salted scrypt and passes only the verifier to the Node process. Plaintext is removed from kernel variables and child-process environment; values are never logged. Direct backend use may set `COMPAC_AUTH_PASSWORD` (hashed in memory then removed from `process.env`) or `COMPAC_AUTH_PASSWORD_HASH`.
+- **Sessions:** 256-bit random tokens stored server-side only as SHA-256 digests; browser cookie `compac_session` is `HttpOnly`, `SameSite=Strict`, path-scoped, and `Secure` behind HTTPS/Cloudflare/Colab proxies. Default lifetime is 12 hours (`COMPAC_AUTH_TTL_HOURS`), in-memory only: logout, expiry or backend restart invalidates it. The top bar **Lock** button revokes the token.
+- **Brute-force protection:** five failed attempts per client key within 15 minutes trigger a temporary `429` lock with `Retry-After`; successful login clears failures. Login responses are generic.
+- **Runtime environment cleanup:** the verifier/password environment is deleted before Tela, cloudflared or other child processes can inherit it. It is never written to CompacTela’s config or jobs files.
+- **Tunnel toggles:** the notebook launch cell exposes independent `cloudflare_tunnel` and `colab_proxy` booleans. Both on starts both; only one on starts only that path; both off stops any prior launch and starts neither server nor tunnel. With Cloudflare enabled the card warns that the URL is publicly reachable even though the password gate is active. Colab-only mode does not start `cloudflared`.
+- **Not a guarantee against host compromise:** Google still operates Colab/Drive, Cloudflare still carries any traffic sent through its tunnel, and a weak user-chosen password can be guessed. The gate protects access to the WebUI through the tunnel; it cannot protect a host that the operator does not control.
+
+Validate with a protected demo instance:
+
+```bash
+COMPAC_AUTH_PASSWORD="your-local-test-password" PORT=8798 npm start
+```
 
 ## Capabilities
 
@@ -211,6 +238,8 @@ server/
   index.mjs                 API, SSE, uploads, media library scanner, queue, telemetry
   engine.mjs                pure argv builder + validation
   warm.mjs                  persistent Tela serve supervisor, HTTP image requests, /free
+  auth.mjs                  scrypt verifier, opaque sessions, cookies, rate limiting
+public/auth.*               standalone locked page (no React/API dependency)
   demo.mjs                  explicit preview fixture only when COMPAC_DEMO=1
 public/showcase/            labelled fixture posters / SVG illustrations
 tests/engine.test.mjs       Node test suite
@@ -242,7 +271,7 @@ Tela is spawned without a shell from an argv array, so metacharacters in prompts
 
 ```bash
 npm run build          # strict TypeScript + production Vite bundle
-npm test               # 25/25 engine, LoRA, event-driven progress + warm-profile/request tests
+npm test               # 29/29 engine, LoRA, event-driven progress, warm + auth-security tests
 node scripts/ui-smoke.mjs   # requires demo server + system Chrome
 ```
 

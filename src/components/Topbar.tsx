@@ -8,9 +8,11 @@ interface Props {
   onConnect: () => void;
   onLogs: () => void;
   onInspector: () => void;
+  authEnabled?: boolean;
+  onLogout?: () => void;
 }
 
-export function Topbar({ health, contextLabel, onMenu, onConnect, onLogs, onInspector }: Props) {
+export function Topbar({ health, contextLabel, onMenu, onConnect, onLogs, onInspector, authEnabled, onLogout }: Props) {
   return (
     <header className="topbar">
       <div className="brand-wrap">
@@ -37,6 +39,7 @@ export function Topbar({ health, contextLabel, onMenu, onConnect, onLogs, onInsp
         </button>
         <button className="top-action" type="button" onClick={onLogs} aria-label="Open run logs"><Icon name="Terminal" size={15} /><span>Logs</span></button>
         <button className="top-action" type="button" onClick={onInspector} aria-label="Open parameters"><Icon name="SlidersHorizontal" size={15} /><span>Params</span></button>
+        {authEnabled && <button className="top-action" type="button" onClick={onLogout} aria-label="Sign out and lock studio"><Icon name="LogOut" size={15} /><span>Lock</span></button>}
       </div>
     </header>
   );

@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="robots" content="noindex,nofollow,noarchive" />
+    <meta name="referrer" content="no-referrer" />
+    <meta name="theme-color" content="#0d0b09" />
+    <title>CompacTela — Locked</title>
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="stylesheet" href="/auth.css" />
+    <script src="/auth.js" defer></script>
+  </head>
+  <body>
+    <main class="auth-shell">
+      <section class="auth-card" aria-labelledby="auth-title">
+        <div class="auth-brand">
+          <img src="/favicon.svg" width="38" height="38" alt="" />
+          <span><b>compac</b><em>tela</em></span>
+        </div>
+        <div class="auth-eyebrow"><i></i> PRIVATE STUDIO</div>
+        <h1 id="auth-title">This studio is locked.</h1>
+        <p class="auth-copy">Enter the WebUI password from your Colab launch cell. The studio, renders and API stay unavailable until you sign in.</p>
+        <form id="auth-form" novalidate>
+          <label for="password">WEBUI PASSWORD</label>
+          <div class="auth-input-wrap">
+            <input id="password" name="password" type="password" autocomplete="current-password" autocapitalize="off" autocorrect="off" spellcheck="false" required maxlength="1024" placeholder="Enter session password" />
+            <button id="reveal" type="button" aria-label="Show password">SHOW</button>
+          </div>
+          <div id="auth-error" class="auth-error" role="alert" aria-live="assertive"></div>
+          <button id="unlock" type="submit" class="auth-submit"><span>Unlock studio</span><i aria-hidden="true">→</i></button>
+        </form>
+        <div class="auth-rule"></div>
+        <div class="auth-foot"><span><i></i> LOCAL-FIRST</span><span>SESSION COOKIE · HTTPONLY · SAME-SITE</span></div>
+      </section>
+      <p class="auth-note">Passwords are verified on your CompacTela backend. Only this sign-in page is public.</p>
+    </main>
+  </body>
+</html>

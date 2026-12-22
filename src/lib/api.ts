@@ -6,6 +6,9 @@ async function request<T>(url: string, init?: RequestInit): Promise<T> {
     headers: { "Content-Type": "application/json", ...(init?.headers || {}) }
   });
   if (!response.ok) {
+    if (response.status === 401 && typeof window !== "undefined" && window.location.pathname !== "/auth") {
+      window.location.replace("/auth");
+    }
     let message = `${response.status} ${response.statusText}`;
     try {
       const body = await response.json();
@@ -26,6 +29,7 @@ export const api = {
   warm: () => request<WarmStatus>("/api/warm"),
   parkWarm: () => request<WarmStatus>("/api/warm/free", { method: "POST" }),
   stopWarm: () => request<WarmStatus>("/api/warm/stop", { method: "POST" }),
+  logout: () => request<void>("/api/auth/logout", { method: "POST" }),
   createJob: (payload: Record<string, unknown>) => request<Job>("/api/jobs", { method: "POST", body: JSON.stringify(payload) }),
   cancelJob: (id: string) => request<Job>(`/api/jobs/${encodeURIComponent(id)}/cancel`, { method: "POST" }),
   removeJob: (id: string) => request<void>(`/api/jobs/${encodeURIComponent(id)}`, { method: "DELETE" }),
