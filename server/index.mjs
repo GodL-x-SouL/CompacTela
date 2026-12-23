@@ -542,7 +542,8 @@ app.post("/api/auth/logout", (req, res) => {
 });
 app.get("/api/health", async (_req, res) => {
   if (!healthCache || !demo) await refreshHealth();
-  res.json({ ...healthCache, app: "CompacTela", appVersion: "0.1.0", modes: modes.length, authEnabled: auth.enabled, activeJobId: demo ? demo.runningId : jobs.find((j) => j.status === "running")?.id || null });
+  const bound = server.address();
+  res.json({ ...healthCache, app: "CompacTela", appVersion: "0.1.0", modes: modes.length, authEnabled: auth.enabled, listen: bound && typeof bound === "object" ? { address: bound.address, port: bound.port, family: bound.family } : null, activeJobId: demo ? demo.runningId : jobs.find((j) => j.status === "running")?.id || null });
 });
 app.get("/api/models", (_req, res) => res.json(listCatalog()));
 app.get("/api/warm", (_req, res) => res.json(warmSnapshot()));
@@ -682,7 +683,9 @@ if (fs.existsSync(DIST)) {
 
 const server = app.listen(PORT, HOST, async () => {
   await refreshHealth();
-  console.log(`\n  CompacTela ${DEMO ? "PREVIEW FIXTURE" : "studio"} → http://${HOST}:${PORT}`);
+  const bound = server.address();
+  const actual = bound && typeof bound === "object" ? `${bound.address}:${bound.port} (${bound.family || "TCP"})` : `${HOST}:${PORT}`;
+  console.log(`\n  CompacTela ${DEMO ? "PREVIEW FIXTURE" : "studio"} → listening on ${actual}`);
   console.log(`  Engine: ${healthCache.connected ? healthCache.version : "offline"}${demo ? " (sample data only; no inference)" : ""}\n`);
 });
 
