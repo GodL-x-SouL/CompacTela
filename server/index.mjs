@@ -1,7 +1,7 @@
 import express from "express";
 import multer from "multer";
 import { execFile, spawn } from "node:child_process";
-import { randomUUID } from "node:crypto";
+import { randomUUID, timingSafeEqual } from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -60,6 +60,8 @@ const auth = new AuthGate({
 });
 delete process.env.COMPAC_AUTH_PASSWORD;
 delete process.env.COMPAC_AUTH_PASSWORD_HASH;
+const iframeEntryKey = process.env.COMPAC_IFRAME_KEY || "";
+delete process.env.COMPAC_IFRAME_KEY;
 const AUTH_PAGE_DIR = path.join(ROOT, "public");
 
 function authPageHeaders(res, html = false) {
@@ -86,6 +88,20 @@ app.get("/favicon.svg", (_req, res) => { authPageHeaders(res); res.type("image/s
 app.get("/api/auth/status", (req, res) => {
   authPageHeaders(res);
   res.json({ enabled: auth.enabled, authenticated: auth.enabled ? auth.authenticated(req) : true, ttlHours: Math.round((auth.ttlMs / 3600000) * 100) / 100 });
+});
+// When a public tunnel and the Colab iframe share one protected backend, the
+// iframe entry uses a per-launch capability URL that exists only in kernelside
+// memory. It exchanges that key for a normal opaque session cookie and redirects
+// to "/". Tunnel visitors do not know this key and still need the password.
+app.get("/colab-enter/:key", (req, res) => {
+  authPageHeaders(res);
+  if (!auth.enabled || !iframeEntryKey) return res.status(404).end();
+  const supplied = Buffer.from(String(req.params.key || ""));
+  const expected = Buffer.from(iframeEntryKey);
+  if (supplied.length !== expected.length || !timingSafeEqual(supplied, expected)) return res.status(404).end();
+  const token = auth.issueSession();
+  res.setHeader("Set-Cookie", auth.cookie(req, token));
+  res.redirect(302, "/");
 });
 app.post("/api/auth/login", express.json({ limit: "8kb" }), (req, res) => {
   authPageHeaders(res);
