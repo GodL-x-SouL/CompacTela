@@ -55,7 +55,8 @@ app.set("trust proxy", "loopback");
 const auth = new AuthGate({
   verifier: process.env.COMPAC_AUTH_PASSWORD_HASH || "",
   password: process.env.COMPAC_AUTH_PASSWORD_HASH ? "" : process.env.COMPAC_AUTH_PASSWORD || "",
-  ttlMs: clampNumber(process.env.COMPAC_AUTH_TTL_HOURS, 12, 1, 168) * 60 * 60 * 1000
+  ttlMs: clampNumber(process.env.COMPAC_AUTH_TTL_HOURS, 12, 1, 168) * 60 * 60 * 1000,
+  iframeCookies: process.env.COMPAC_IFRAME_COOKIES === "1"
 });
 delete process.env.COMPAC_AUTH_PASSWORD;
 delete process.env.COMPAC_AUTH_PASSWORD_HASH;

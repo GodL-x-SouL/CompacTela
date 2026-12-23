@@ -50,7 +50,7 @@ export function verifyPassword(password, verifier) {
  * Sessions are opaque random tokens; only their SHA-256 digests live in memory.
  */
 export class AuthGate {
-  constructor({ verifier = "", password = "", ttlMs = 12 * 60 * 60 * 1000, maxAttempts = 5, windowMs = 15 * 60 * 1000 } = {}) {
+  constructor({ verifier = "", password = "", ttlMs = 12 * 60 * 60 * 1000, maxAttempts = 5, windowMs = 15 * 60 * 1000, iframeCookies = false } = {}) {
     this.enabled = false;
     this.verifier = "";
     if (verifier) { this.verifier = String(verifier); this.enabled = true; }
@@ -58,6 +58,10 @@ export class AuthGate {
     this.ttlMs = ttlMs;
     this.maxAttempts = maxAttempts;
     this.windowMs = windowMs;
+    // Colab's managed port proxy renders the studio in a nested HTTPS iframe.
+    // CHIPS cookies stay partitioned to that Colab top-level site while being
+    // available to fetch/EventSource requests made inside the iframe.
+    this.iframeCookies = Boolean(iframeCookies);
     this.sessions = new Map();
     this.failures = new Map();
   }
@@ -119,6 +123,12 @@ export class AuthGate {
 
   cookie(req, token, maxAgeSeconds = Math.floor(this.ttlMs / 1000)) {
     const https = req.secure || String(req.headers["x-forwarded-proto"] || "").split(",")[0].trim() === "https";
+    if (this.iframeCookies) {
+      return [
+        `${SESSION_COOKIE}=${encodeURIComponent(token)}`, "Path=/", "HttpOnly", "SameSite=None",
+        "Secure", "Partitioned", `Max-Age=${Math.max(0, maxAgeSeconds)}`
+      ].join("; ");
+    }
     return [
       `${SESSION_COOKIE}=${encodeURIComponent(token)}`, "Path=/", "HttpOnly", "SameSite=Strict",
       `Max-Age=${Math.max(0, maxAgeSeconds)}`, ...(https ? ["Secure"] : [])

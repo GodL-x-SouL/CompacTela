@@ -63,3 +63,19 @@ test("disabled AuthGate leaves local unconfigured behavior open", () => {
   assert.equal(gate.enabled, false);
   assert.equal(gate.authenticated({ headers: {} }), true);
 });
+
+test("Colab iframe mode issues partitioned HTTPS-compatible session cookies", () => {
+  const gate = new AuthGate({ password: "iframe-session-password", iframeCookies: true });
+  const token = gate.issueSession();
+  const header = gate.cookie({ headers: {} }, token);
+  assert.match(header, /^compac_session=/);
+  assert.match(header, /HttpOnly/);
+  assert.match(header, /SameSite=None/);
+  assert.match(header, /Secure/);
+  assert.match(header, /Partitioned/);
+  assert.match(header, /Path=\//);
+  // Clearing on logout keeps the same partitioning attributes.
+  const cleared = gate.cookie({ headers: {} }, "", 0);
+  assert.match(cleared, /Max-Age=0/); assert.match(cleared, /Partitioned/); assert.match(cleared, /Secure/);
+  assert.equal(gate.authenticated({ headers: { cookie: `compac_session=${token}` } }), true);
+});
